@@ -21,6 +21,9 @@ An interactive map of Texas House, Texas Senate and U.S. House (Texas delegation
   - The district panel's history table gets a **Margin** column and a margin-over-time sparkline (D above the line, R below, broken where the map was redrawn).
   - A **How close were the races?** card counts seats by party and margin band for the chosen year (or seats held today in *Current*).
   - TX Senate seats not on a year's ballot use the election they were last won in.
+- **Compare with** an earlier election (the previous one, or any earlier year) to highlight what changed party. Flips are drawn at full strength (hatched while a live race is only leading), and seats that stayed with the same party are drawn as a pale tint. A **What changed** card shows net seats per party. The URL saves it as `compare=prev` or `compare=2018`.
+  - *Same map in both years:* each district is compared with itself. The card lists the flipped seats (old member → new member), and the table gets a "Since …" column.
+  - *Map redrawn in between:* district numbers don't line up, so the map lays the earlier districts under the later ones. Each piece of land is colored by who represented it then and now, and the hover tooltip names both districts. A flip here can come from the new lines as well as from voters. The card lists districts where at least 10% of the land was held by another party in the earlier year. That share is measured by land area, not by people.
 - **Side panel:** seat totals with the majority line, plus a chart of seats by party after every election (click a bar to open that year). There's also a table view as an alternative to the map.
 - **Bookmarkable:** views are stored in the URL hash, e.g. `#chamber=senate&mode=historical&year=2012&district=10`.
 

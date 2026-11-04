@@ -1,10 +1,10 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { geoConicConformal, geoPath, type GeoProjection } from 'd3-geo';
+import { geoContains, geoPath } from 'd3-geo';
 import { select } from 'd3-selection';
 import 'd3-transition';
 import { zoom as d3zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom';
 import { feature, mesh } from 'topojson-client';
-import type { Feature, FeatureCollection, Geometry, MultiLineString } from 'geojson';
+import type { Feature, MultiLineString } from 'geojson';
 import type { Topology, GeometryCollection } from 'topojson-specification';
 import { partyClass, partyName, seatFill } from '../lib/party';
 import { serviceDates, type Seat } from '../lib/members';
@@ -12,12 +12,20 @@ import { loadCityLabels, type CityLabel } from '../lib/data';
 import { placeLabels, type CityIn } from '../lib/labels';
 import { countedLabel, fmtMargin, fmtPct, fmtSwing, statusLabel, swing } from '../lib/results';
 import type { ColorBy } from '../lib/urlState';
+import { GROUPS, flipClass, flipLabel, partyGroup, type Group } from '../lib/compare';
+import { H, W, districtFeatures, makeProjection, type DistrictFeature } from '../lib/geo';
 import { BasemapRoads, BasemapUnder, CONTEXT_LABELS, useBasemap } from './Basemap';
 
-const W = 1000;
-const H = 940;
-
-type DistrictFeature = Feature<Geometry, { d: number }>;
+/** Compare mode: the earlier election shown under the current one. */
+export interface CompareView {
+  fromYear: number;
+  /** label for the later side: "2018" or "today" */
+  toLabel: string;
+  fromSeats: Seat[];
+  /** earlier year's boundaries; only needed when the map was redrawn */
+  fromTopo: Topology | null;
+  samePlan: boolean;
+}
 
 interface Props {
   topo: Topology | null;
@@ -33,6 +41,7 @@ interface Props {
   opacity: number;
   onBasemap: (on: boolean) => void;
   onOpacity: (v: number) => void;
+  compare?: CompareView | null;
 }
 
 const PLACES: { id: string; label: string; box: [[number, number], [number, number]] }[] = [
@@ -45,21 +54,7 @@ const PLACES: { id: string; label: string; box: [[number, number], [number, numb
   { id: 'elp', label: 'El Paso', box: [[-106.65, 31.6], [-106.1, 32.05]] },
 ];
 
-function makeProjection(): GeoProjection {
-  // Texas-centred Lambert conformal conic (similar to the TLC's own projection).
-  // Fit to points sampled along Texas's lon/lat bounding box. (A Polygon would need clockwise
-  // winding to mean "inside" on the sphere; points sidestep that, and sampling the edges covers
-  // the curved parallels of the conic projection.)
-  const pts: [number, number][] = [];
-  for (let i = 0; i <= 20; i++) {
-    const lon = -106.65 + (i / 20) * (106.65 - 93.5);
-    pts.push([lon, 25.84], [lon, 36.5]);
-  }
-  const outline = { type: 'MultiPoint' as const, coordinates: pts };
-  return geoConicConformal().parallels([27.5, 35]).rotate([100, 0]).fitExtent([[12, 12], [W - 12, H - 12]], outline);
-}
-
-export default function MapView({ topo, counties, seats, colorBy, selected, onSelect, chamberShort, loading, basemap, opacity, onBasemap, onOpacity }: Props) {
+export default function MapView({ topo, counties, seats, colorBy, selected, onSelect, chamberShort, loading, basemap, opacity, onBasemap, onOpacity, compare }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const gRef = useRef<SVGGElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -71,15 +66,16 @@ export default function MapView({ topo, counties, seats, colorBy, selected, onSe
   useEffect(() => {
     if (basemap && !cityData) loadCityLabels().then((d) => setCityData(d.places)).catch(() => {});
   }, [basemap, cityData]);
-  const [hover, setHover] = useState<{ d: number; x: number; y: number } | null>(null);
+  const [hover, setHover] = useState<{ d: number; x: number; y: number; from: number | null } | null>(null);
+  // A hover read from the previous map or comparison would name the wrong districts.
+  useEffect(() => setHover(null), [topo, compare?.fromYear, compare?.fromTopo]);
 
   const projection = useMemo(makeProjection, []);
   const path = useMemo(() => geoPath(projection), [projection]);
 
   const districts = useMemo(() => {
     if (!topo) return [] as { d: number; path: string; centroid: [number, number]; area: number }[];
-    const fc = feature(topo, topo.objects.districts as GeometryCollection<{ d: number }>) as unknown as FeatureCollection<Geometry, { d: number }>;
-    return fc.features.map((f: DistrictFeature) => ({
+    return districtFeatures(topo).map((f) => ({
       d: f.properties.d,
       path: path(f) || '',
       centroid: labelPoint(f, path),
@@ -119,6 +115,59 @@ export default function MapView({ topo, counties, seats, colorBy, selected, onSe
   }, [opacity]);
 
   const seatByDistrict = useMemo(() => new Map(seats.map((s) => [s.district, s])), [seats]);
+
+  // ---- compare mode ----
+  const overlay = !!compare && !compare.samePlan;
+  const fromSeatBy = useMemo(() => new Map((compare?.fromSeats ?? []).map((s) => [s.district, s])), [compare?.fromSeats]);
+  /** Earlier plan's districts (redrawn maps only), with projected bounds for a quick hit test. */
+  const fromDistricts = useMemo(() => {
+    if (!overlay || !compare?.fromTopo) return [];
+    return districtFeatures(compare.fromTopo).map((f) => ({ d: f.properties.d, f, path: path(f) || '', bounds: path.bounds(f) }));
+  }, [overlay, compare?.fromTopo, path]);
+  /** One clip path per party: every earlier district that party held. */
+  const clips = useMemo(() => {
+    const out: Record<Group, string> = { D: '', R: '', other: '' };
+    for (const f of fromDistricts) {
+      const g = partyGroup(fromSeatBy.get(f.d));
+      if (g) out[g] += f.path;
+    }
+    return out;
+  }, [fromDistricts, fromSeatBy]);
+  const fills = useMemo(() => {
+    const m = new Map<number, string>();
+    for (const f of districts) {
+      const seat = seatByDistrict.get(f.d);
+      m.set(f.d, !compare ? seatFill(seat, colorBy) : overlay ? 'f-nodata' : flipClass(partyGroup(fromSeatBy.get(f.d)), seat));
+    }
+    return m;
+  }, [districts, seatByDistrict, colorBy, compare, overlay, fromSeatBy]);
+  /** Redrawn map: fills for the later districts, as seen through each earlier party's clip. */
+  const groupFills = useMemo(() => {
+    if (!overlay) return null;
+    return Object.fromEntries(
+      GROUPS.map((g) => [g, new Map(districts.map((f) => [f.d, flipClass(g, seatByDistrict.get(f.d))]))]),
+    ) as Record<Group, Map<number, string>>;
+  }, [overlay, districts, seatByDistrict]);
+  const outlines = useMemo(() => {
+    if (!overlay || !topo) return '';
+    const obj = topo.objects.districts as GeometryCollection;
+    return path(mesh(topo, obj, (a, b) => a !== b) as MultiLineString) || '';
+  }, [overlay, topo, path]);
+
+  /** Earlier-plan district under a screen point (redrawn maps only). */
+  function fromDistrictAt(clientX: number, clientY: number): number | null {
+    const ctm = gRef.current?.getScreenCTM();
+    if (!fromDistricts.length || !ctm) return null;
+    const p = new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse());
+    const lonlat = projection.invert?.([p.x, p.y]);
+    if (!lonlat) return null;
+    for (const f of fromDistricts) {
+      const [[x0, y0], [x1, y1]] = f.bounds;
+      if (p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1) continue;
+      if (geoContains(f.f, lonlat)) return f.d;
+    }
+    return null;
+  }
 
   // Zoom / pan
   useEffect(() => {
@@ -160,11 +209,14 @@ export default function MapView({ topo, counties, seats, colorBy, selected, onSe
 
   function onMove(e: React.PointerEvent, d: number) {
     const rect = wrapRef.current!.getBoundingClientRect();
-    setHover({ d, x: e.clientX - rect.left, y: e.clientY - rect.top });
+    const from = !compare ? null : overlay ? fromDistrictAt(e.clientX, e.clientY) : d;
+    setHover({ d, x: e.clientX - rect.left, y: e.clientY - rect.top, from });
   }
 
   const hoverSeat = hover ? seatByDistrict.get(hover.d) : null;
   const selectedFeature = selected ? districts.find((f) => f.d === selected) : null;
+  const hoverFeature = overlay && hover ? districts.find((f) => f.d === hover.d) : null;
+  const fromHoverSeat = compare && hover?.from ? fromSeatBy.get(hover.from) : undefined;
   const wrapW = wrapRef.current?.clientWidth ?? 800;
 
   return (
@@ -197,7 +249,7 @@ export default function MapView({ topo, counties, seats, colorBy, selected, onSe
       </div>
       <svg
         ref={svgRef}
-        className={`map ${basemap ? 'has-basemap' : ''} ${opacity < 0.55 ? 'low-fill' : ''} ${colorBy === 'none' ? 'map-plain' : ''} ${seats.length && seats.every((x) => x.party === 'pending') ? 'map-pending' : ''}`}
+        className={`map ${basemap ? 'has-basemap' : ''} ${opacity < 0.55 ? 'low-fill' : ''} ${compare ? 'map-compare' : colorBy === 'none' ? 'map-plain' : ''} ${!compare && seats.length && seats.every((x) => x.party === 'pending') ? 'map-pending' : ''}`}
         viewBox={`0 0 ${W} ${H}`}
         role="img"
         aria-label={`Map of ${chamberShort} districts`}
@@ -209,7 +261,25 @@ export default function MapView({ topo, counties, seats, colorBy, selected, onSe
         {basemap && <rect className="bm-water" width={W} height={H} />}
         <g ref={gRef}>
           {basemap && <BasemapUnder layers={layers} path={path} texas={countyLines.land} />}
-          <Districts districts={districts} seatByDistrict={seatByDistrict} colorBy={colorBy} onSelect={onSelect} onMove={onMove} />
+          <Districts districts={districts} fills={fills} onSelect={onSelect} onMove={onMove} />
+          {groupFills && (
+            <>
+              <defs>
+                {GROUPS.map((g) => (
+                  <clipPath key={g} id={`was-${g}`} clipPathUnits="userSpaceOnUse">
+                    <path d={clips[g]} />
+                  </clipPath>
+                ))}
+              </defs>
+              {GROUPS.map((g) => (
+                <g key={g} className="flip-layer" clipPath={`url(#was-${g})`}>
+                  <Districts districts={districts} fills={groupFills[g]} />
+                </g>
+              ))}
+              <path className="flip-outlines" d={outlines} />
+              {hoverFeature && <path className="district-hovered" d={hoverFeature.path} />}
+            </>
+          )}
           {basemap && <BasemapRoads layers={layers} path={path} k={k} />}
           <path className="county-lines" d={countyLines.inner} />
           <path className="state-outline" d={countyLines.outline} />
@@ -251,6 +321,22 @@ export default function MapView({ topo, counties, seats, colorBy, selected, onSe
           <div className="tt-title">
             {chamberShort} District {hover.d}
           </div>
+          {compare && (
+            <div className="tt-compare">
+              <div className="tt-row">
+                <span className={`swatch ${flipClass(partyGroup(fromHoverSeat), hoverSeat)}`} />
+                <strong>{flipLabel(partyGroup(fromHoverSeat), hoverSeat)}</strong>
+              </div>
+              <div className="tt-sub">
+                {compare.fromYear}:{' '}
+                {fromHoverSeat?.member
+                  ? `${compare.samePlan ? '' : `District ${hover.from} · `}${fromHoverSeat.member.name} (${fromHoverSeat.member.party})`
+                  : hover.from
+                    ? `District ${hover.from} · ${fromHoverSeat?.party === 'vacant' ? 'vacant' : 'no member data'}`
+                    : 'outside the map'}
+              </div>
+            </div>
+          )}
           {hoverSeat.live && hoverSeat.result ? (
             <ResultTooltip seat={hoverSeat} />
           ) : hoverSeat.party === 'pending' ? (
@@ -312,27 +398,25 @@ function ResultTooltip({ seat }: { seat: Seat }) {
 
 interface DistrictsProps {
   districts: { d: number; path: string }[];
-  seatByDistrict: Map<number, Seat>;
-  colorBy: ColorBy;
-  onSelect: (d: number) => void;
-  onMove: (e: React.PointerEvent, d: number) => void;
+  /** fill class per district */
+  fills: Map<number, string>;
+  /** omitted for the clipped compare layers, which don't take pointer events */
+  onSelect?: (d: number) => void;
+  onMove?: (e: React.PointerEvent, d: number) => void;
 }
 
-const Districts = memo(function Districts({ districts, seatByDistrict, colorBy, onSelect, onMove }: DistrictsProps) {
+const Districts = memo(function Districts({ districts, fills, onSelect, onMove }: DistrictsProps) {
   return (
     <g className="districts">
-      {districts.map((f) => {
-        const seat = seatByDistrict.get(f.d);
-        return (
-          <path
-            key={f.d}
-            d={f.path}
-            className={`district ${seatFill(seat, colorBy)}`}
-            onPointerMove={(e) => onMove(e, f.d)}
-            onClick={() => onSelect(f.d)}
-          />
-        );
-      })}
+      {districts.map((f) => (
+        <path
+          key={f.d}
+          d={f.path}
+          className={`district ${fills.get(f.d) ?? 'p-vacant'}`}
+          onPointerMove={onMove && ((e) => onMove(e, f.d))}
+          onClick={onSelect && (() => onSelect(f.d))}
+        />
+      ))}
     </g>
   );
 });

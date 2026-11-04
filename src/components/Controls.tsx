@@ -1,6 +1,6 @@
 import { CHAMBERS, ELECTION_YEARS, chamberShort, isPending, planFor } from '../lib/plans';
 import type { ChamberId, Mode } from '../lib/types';
-import type { ColorBy } from '../lib/urlState';
+import { compareFrom, type ColorBy, type Compare } from '../lib/urlState';
 
 interface Props {
   chamber: ChamberId;
@@ -15,25 +15,31 @@ interface Props {
   onYear: (y: number) => void;
   onColorBy: (c: ColorBy) => void;
   onView: (v: 'map' | 'table') => void;
+  compare: Compare;
+  onCompare: (c: Compare) => void;
 }
 
-function Segmented<T extends string>({ label, value, options, onChange }: {
+function Segmented<T extends string>({ label, value, options, onChange, disabled, note }: {
   label: string;
   value: T;
   options: { value: T; label: string; title?: string }[];
   onChange: (v: T) => void;
+  disabled?: boolean;
+  /** shown in place of the label's tooltip while disabled */
+  note?: string;
 }) {
   const id = `lbl-${label.replace(/\W+/g, '-')}`;
   return (
     <div className="control">
-      <span className="control-label" id={id}>{label}</span>
-      <div className="segmented" role="radiogroup" aria-labelledby={id}>
+      <span className="control-label" id={id}>{label}{disabled && note && <span className="muted"> · {note}</span>}</span>
+      <div className={`segmented ${disabled ? 'disabled' : ''}`} role="radiogroup" aria-labelledby={id} aria-disabled={disabled || undefined}>
         {options.map((o) => (
           <button
             key={o.value}
             type="button"
             role="radio"
             aria-checked={value === o.value}
+            disabled={disabled}
             title={o.title}
             className={value === o.value ? 'on' : ''}
             onClick={() => onChange(o.value)}
@@ -70,8 +76,11 @@ export default function Controls(p: Props) {
           ]}
           onChange={p.onMode}
         />
+        <CompareControl year={p.year} compare={p.compare} onCompare={p.onCompare} />
         <Segmented
           label="Color"
+          disabled={p.compare !== null && compareFrom(p.year, p.compare) !== null}
+          note="set by Compare"
           value={p.colorBy}
           options={[
             { value: 'party', label: 'Party', title: 'Shade each seat by the party that holds it' },
@@ -134,6 +143,32 @@ export default function Controls(p: Props) {
         </div>
         <span className="muted small years-legend"><span className="new-map-dot" /> new district map that year</span>
       </div>
+    </div>
+  );
+}
+
+/** "Compare with": off, the previous election, or a fixed earlier year. */
+function CompareControl({ year, compare, onCompare }: { year: number; compare: Compare; onCompare: (c: Compare) => void }) {
+  const earlier = ELECTION_YEARS.filter((y) => y < year).reverse();
+  const prev = earlier[0];
+  // A fixed year equal to the previous election shows as that year; both resolve the same way.
+  const value = compare === null || !prev ? '' : String(compare);
+  return (
+    <div className="control compare-control">
+      <label className="control-label" htmlFor="compare-select">Compare with</label>
+      <select
+        id="compare-select"
+        value={value}
+        disabled={!prev}
+        title={prev ? 'Highlight seats (or, across a redraw, land) that changed party since an earlier election' : 'No earlier election to compare with'}
+        onChange={(e) => onCompare(e.target.value === '' ? null : e.target.value === 'prev' ? 'prev' : Number(e.target.value))}
+      >
+        <option value="">Off</option>
+        {prev && <option value="prev">Previous election ({prev})</option>}
+        {earlier.map((y) => (
+          <option key={y} value={y}>{y}</option>
+        ))}
+      </select>
     </div>
   );
 }

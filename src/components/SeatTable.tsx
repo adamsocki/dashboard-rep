@@ -1,5 +1,7 @@
 import { serviceDates, type Seat } from '../lib/members';
 import { partyClass, partyName } from '../lib/party';
+import { flipClass, flipLabel, partyGroup } from '../lib/compare';
+import type { CompareView } from './MapView';
 import { fmtMargin, fmtPct, fmtSwing, statusShort, swing } from '../lib/results';
 
 /** Accessible table alternative to the map. */
@@ -25,13 +27,16 @@ function swingCell(s: Seat): string {
   return sw === null ? '' : `${fmtSwing(sw)} vs ${s.prev.year}`;
 }
 
-export default function SeatTable({ seats, year, chamberShort, onSelect, selected }: {
+export default function SeatTable({ seats, year, chamberShort, onSelect, selected, compare }: {
   seats: Seat[];
   year: number;
   chamberShort: string;
   onSelect: (d: number) => void;
   selected: number | null;
+  /** same-map comparison only: districts line up, so each row gets its earlier holder */
+  compare?: CompareView | null;
 }) {
+  const before = new Map((compare?.fromSeats ?? []).map((s) => [s.district, s]));
   const live = seats.some((s) => s.live || s.holdover);
   const hasResults = seats.some((s) => s.result);
   return (
@@ -46,6 +51,7 @@ export default function SeatTable({ seats, year, chamberShort, onSelect, selecte
             <th scope="col">{live ? 'Status (unofficial)' : 'Service'}</th>
             {hasResults && <th scope="col" className="num-col">Margin</th>}
             {hasResults && <th scope="col" className="num-col" title="Change in the D−R margin since the district's previous race on the same map">Swing</th>}
+            {compare && <th scope="col">Since {compare.fromYear}</th>}
           </tr>
         </thead>
         <tbody>
@@ -78,6 +84,11 @@ export default function SeatTable({ seats, year, chamberShort, onSelect, selecte
                 </td>
               )}
               {hasResults && <td className="num num-col small muted">{swingCell(s)}</td>}
+              {compare && (
+                <td className="small">
+                  <span className={`swatch ${flipClass(partyGroup(before.get(s.district)), s)}`} /> {flipLabel(partyGroup(before.get(s.district)), s)}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

@@ -6,6 +6,7 @@ import DistrictPanel from './components/DistrictPanel';
 import SeatTable from './components/SeatTable';
 import { Competitiveness, SeatSummary, TrendChart } from './components/Charts';
 import PartyPatterns from './components/PartyPatterns';
+import FlipSummary from './components/FlipSummary';
 import { loadCounties, loadHistory, loadMembers, loadPlan, loadPlanMeta, loadResults } from './lib/data';
 import { BANDS, fmtTime } from './lib/results';
 import { competitiveness, composition, seatsFor, trend } from './lib/members';
@@ -20,7 +21,8 @@ import {
   planSourceUrl,
   planUseLabel,
 } from './lib/plans';
-import { parseHash, toHash, type ColorBy, type ViewState } from './lib/urlState';
+import { compareFrom, normalizeCompare, parseHash, toHash, type ColorBy, type ViewState } from './lib/urlState';
+import type { CompareView } from './components/MapView';
 import type { HistoryFile, MemberFile, ResultsFile } from './lib/types';
 
 const POLL_MS = 60_000;
@@ -46,6 +48,7 @@ export default function App() {
   const [results, setResults] = useState<ResultsFile | null>(null);
   const [liveInfo, setLiveInfo] = useState<LiveInfo>({ loadedAt: null, missing: false, error: null });
   const [refreshTick, setRefreshTick] = useState(0);
+  const [fromTopo, setFromTopo] = useState<{ plan: string; topo: Topology } | null>(null);
 
   const { chamber, mode, year, colorBy, district, basemap, opacity } = state;
   const plan = planFor(chamber, year);
@@ -53,6 +56,10 @@ export default function App() {
   const pastResults = histories[chamber] ?? null;
   const live = mode === 'historical' && isPending(year) && state.results === 'live';
   const liveResults = live ? results : null;
+  const fromYear = compareFrom(year, state.compare);
+  const fromPlan = fromYear ? planFor(chamber, fromYear) : null;
+  /** Comparing needs results on the later side: a pending year only has them with Live on. */
+  const compareBlocked = fromYear !== null && isPending(year) && !live;
 
   // Keep the URL hash in sync (bookmarkable views) and follow back/forward.
   useEffect(() => {
@@ -84,6 +91,18 @@ export default function App() {
       live = false;
     };
   }, [plan]);
+
+  // Compare mode across a redraw: the earlier plan's boundaries (cached by getJson, so cheap to re-request).
+  useEffect(() => {
+    if (!fromPlan || fromPlan === plan) return;
+    let alive = true;
+    loadPlan(fromPlan)
+      .then((t) => alive && setFromTopo({ plan: fromPlan, topo: t }))
+      .catch((e) => setError(String(e)));
+    return () => {
+      alive = false;
+    };
+  }, [fromPlan, plan]);
 
   // Live results: read the scraper's file now, then every minute while the tab is visible.
   useEffect(() => {
@@ -132,6 +151,19 @@ export default function App() {
   const compet = useMemo(() => competitiveness(seats), [seats]);
   const trendData = useMemo(() => trend(data, chamber, liveResults), [data, chamber, liveResults]);
   const selectedSeat = district ? seats.find((s) => s.district === district) : undefined;
+  const fromSeats = useMemo(
+    () => (fromYear ? seatsFor(data, chamber, fromYear, 'historical', undefined, null, pastResults) : []),
+    [data, chamber, fromYear, pastResults],
+  );
+  const samePlan = fromPlan === plan;
+  const toLabel = mode === 'current' ? 'today' : String(year);
+  const compare = useMemo<CompareView | null>(
+    () =>
+      fromYear && !compareBlocked
+        ? { fromYear, toLabel, fromSeats, samePlan, fromTopo: !samePlan && fromTopo?.plan === fromPlan ? fromTopo.topo : null }
+        : null,
+    [fromYear, compareBlocked, toLabel, fromSeats, samePlan, fromTopo, fromPlan],
+  );
 
   const update = (patch: Partial<ViewState>) =>
     setState((s) => {
@@ -139,6 +171,7 @@ export default function App() {
       if (next.mode === 'current') next.year = CURRENT_ELECTION_YEAR;
       // District numbers only exist up to the plan's seat count.
       if (next.district && next.district > planInfo(planFor(next.chamber, next.year)).districts) next.district = null;
+      next.compare = normalizeCompare(next.year, next.compare);
       return next;
     });
 
@@ -164,6 +197,7 @@ export default function App() {
             {chamberLabel(chamber)}{' '}
             <span className="muted">
               {mode === 'current' ? '· current members' : `· ${year} election${live ? ' · live results' : ''}`}
+              {compare && ` · changes since ${compare.fromYear}`}
             </span>
           </h1>
         </div>
@@ -183,6 +217,8 @@ export default function App() {
         onYear={pickYear}
         onColorBy={(c) => update({ colorBy: c })}
         onView={setView}
+        compare={state.compare}
+        onCompare={(c) => update({ compare: c })}
       />
 
       {error && (
@@ -219,11 +255,27 @@ export default function App() {
               opacity={opacity}
               onBasemap={(on) => update({ basemap: on })}
               onOpacity={(v) => update({ opacity: v })}
+              compare={compare}
             />
           ) : (
-            <SeatTable seats={seats} year={year} chamberShort={chamberShort(chamber)} selected={district} onSelect={(d) => update({ district: d })} />
+            <SeatTable
+              seats={seats}
+              year={year}
+              chamberShort={chamberShort(chamber)}
+              selected={district}
+              onSelect={(d) => update({ district: d })}
+              compare={compare?.samePlan ? compare : null}
+            />
           )}
-          <MapLegend pending={isPending(year)} live={comp.live} colorBy={colorBy} hasHistory={!!pastResults} />
+          {compare ? (
+            <CompareLegend compare={compare} live={comp.live} />
+          ) : compareBlocked ? (
+            <p className="muted small legend-line">
+              {year} results are pending, so there's nothing to compare yet. Switch {year} results to <strong>Live (AP)</strong> to see what's flipping since {fromYear}.
+            </p>
+          ) : (
+            <MapLegend pending={isPending(year)} live={comp.live} colorBy={colorBy} hasHistory={!!pastResults} />
+          )}
         </div>
         <aside className="side-col">
           {district && (
@@ -238,6 +290,18 @@ export default function App() {
               year={year}
               onClose={() => update({ district: null })}
               onPickYear={pickYear}
+            />
+          )}
+          {compare && (
+            <FlipSummary
+              compare={compare}
+              seats={seats}
+              chamberShort={chamberShort(chamber)}
+              fromPlan={fromPlan!}
+              plan={plan}
+              topo={topoPlan === plan ? topo : null}
+              live={comp.live}
+              onSelect={(d) => update({ district: d })}
             />
           )}
           <SeatSummary comp={comp} label={summaryLabel} />
@@ -326,6 +390,25 @@ function MapLegend({ pending, live, colorBy, hasHistory }: { pending: boolean; l
         </>
       )}
       <span className="muted">Scroll or pinch to zoom · drag to pan · click a district for its history</span>
+    </div>
+  );
+}
+
+function CompareLegend({ compare, live }: { compare: CompareView; live: boolean }) {
+  return (
+    <div className="legend legend-line compare-legend">
+      <span><span className="swatch f-to-dem" /> Flipped to Democrat</span>
+      <span><span className="swatch f-to-rep" /> Flipped to Republican</span>
+      <span><span className="swatch f-to-oth" /> Flipped to other party</span>
+      <span><span className="swatch f-hold-dem" /> Held by Democrat</span>
+      <span><span className="swatch f-hold-rep" /> Held by Republican</span>
+      <span><span className="swatch f-nodata" /> No comparison (vacant)</span>
+      {live && <span><span className="swatch f-to-dem-lead" /><span className="swatch f-to-rep-lead" /> Would flip: leading, not called</span>}
+      <span className="muted">
+        {compare.samePlan
+          ? `Same district map in ${compare.fromYear} and ${compare.toLabel}: each seat is compared with itself.`
+          : `The map was redrawn after ${compare.fromYear}. Colors show who represented each piece of land then and ${compare.toLabel === 'today' ? 'now' : `after ${compare.toLabel}`}, so a flip can come from the new lines as well as from voters.`}
+      </span>
     </div>
   );
 }
