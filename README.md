@@ -2,9 +2,9 @@
 
 An interactive map of Texas House, Texas Senate and U.S. House (Texas delegation) districts for every general election from 2002 to 2026. It shows who represents each district, now or after any past election.
 
-**Open it:** http://127.0.0.1:3000/texas (on this Mac) or https://socki-mini.asymptote-kelvin.ts.net:3000/texas (Tailscale). The Service Launchpad serves this project's `dist/` folder; see the launchpad README's "Texas Districts" section.
+**Pi-first development and publishing:** source lives at `/home/socki/dev/dashboard/rep` on **big-rappi-4**, branch `socki-org-deploy`. See [operations and recovery](docs/OPERATIONS.md) for the reviewed Pi-local publish recipe and migration gates. Connect from the Mac with `ssh socki@big-rappi-4`, then run `cd /home/socki/dev/dashboard/rep` on the Pi.
 
-**Public copy:** https://socki.org/projects/texas/ (see [socki.org](#sockiorg) below).
+**Public site:** https://socki.org/projects/texas/#chamber=house&mode=current. The Mac's `/texas` entry becomes a bookmark-preserving shortcut after public-browser acceptance, not a local-build dependency. Until that gate passes, local serving and the Mac checkout are retained. The private [project catalog](https://socki-mini.asymptote-kelvin.ts.net:3000/inventory#project-texas-districts) records actual migration status.
 
 ## What it does
 
@@ -56,10 +56,10 @@ How seats are filled:
 ## Commands
 
 ```sh
-npm install
+npm ci            # on the Pi, install from the lockfile
 npm run data       # fetch + convert boundaries, rosters, past results; then validate (cached in data-raw/)
 npm run data:history  # just the past results (--refresh re-downloads; raw files in data-raw/results/)
-npm run build      # type-check and build dist/ (the launchpad serves it; just reload the page)
+npm run build      # type-check and build dist/; public publishing uses the operations recipe
 npm test           # unit tests (parsers, year/plan logic, seat selection)
 npm run dev        # local dev server on :5174 (http://localhost:5174/texas/)
 ```
@@ -70,13 +70,13 @@ To refresh the data:
 
 ## socki.org
 
-A second build is served publicly at https://socki.org/projects/texas/. socki.org runs on **big-rappi-4** (user `socki`): a Cloudflare Tunnel forwards to `~/project-summaries/dashboard_server.py` in public mode (port 8124), which serves anything under `projects/`. Its projects page (`projects.html`) links to it.
+The public build is served at https://socki.org/projects/texas/. socki.org runs on **big-rappi-4** (user `socki`): a Cloudflare Tunnel forwards to `~/project-summaries/dashboard_server.py` in public mode (port 8124), which serves anything under `projects/`. Its projects page (`projects.html`) links to it. Build and publish locally on the Pi using [docs/OPERATIONS.md](docs/OPERATIONS.md), preserving the live results file.
 
 ```sh
-npm run deploy:socki   # build with base /projects/texas/ into dist-socki/, rsync it to the Pi, copy the results watcher
+npm run deploy:socki   # retained cross-machine tool, NOT the Pi-local publish recipe
 ```
 
-`npm run build` and `dist/` (the local launchpad copy) are unaffected. The base path comes from `BASE_PATH` / `OUT_DIR` in `vite.config.ts`. Redeploy after any rebuild you want to publish.
+The public base path comes from `BASE_PATH` / `OUT_DIR` in `vite.config.ts`. Follow the operations recipe after rebuilding; it avoids SSH-to-self and defers watcher changes pending review.
 
 Live 2026 results on socki.org come from the Pi itself. The user service `texas-results.service` on big-rappi-4 runs `node ~/texas-results/fetch-results.mjs --watch --out ~/project-summaries/projects/texas/data/members`, so the public page stays live when this Mac is off. Deploys never overwrite that file. Check it with `ssh socki@big-rappi-4 systemctl --user status texas-results`.
 
@@ -96,7 +96,7 @@ Each run writes `data/members/results-2026.json` into `public/` and, if it exist
 **After the 2026 results are certified** (new members are seated in January 2027):
 1. In `config/plans.json`, move `2026` out of `pendingElectionYears` and set `currentElectionYear` to `2026`. Stop the results watcher here and on the Pi (`ssh socki@big-rappi-4 systemctl --user disable --now texas-results`); the live toggle only appears for pending years.
 2. Add `2028` to `electionYears` and to each chamber's `years`.
-3. Refresh and rebuild as above, then `npm run deploy:socki`.
+3. Refresh and rebuild on the Pi, then publish using `docs/OPERATIONS.md`.
 4. Once TLC posts the 2026 general-election data (usually a few months later), run `npm run data:history && npm run data:validate`. The 2026 results then switch from the live AP numbers to the official canvass.
 
 `validate-data.mjs` checks each plan's district numbers, that every seat has a member, and party totals against known results. For past results, it also checks that every seat that was up has a race and that each winner's party matches the roster. It lists name differences to review; the expected ones are party switches (Allan Ritter, 2010), winners who resigned before being sworn in (Lois Kolkhorst 2014, Carol Alvarado 2018) and spelling variants.
