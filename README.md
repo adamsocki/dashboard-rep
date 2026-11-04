@@ -4,6 +4,8 @@ An interactive map of Texas House, Texas Senate and U.S. House (Texas delegation
 
 **Open it:** http://127.0.0.1:3000/texas (on this Mac) or https://socki-mini.asymptote-kelvin.ts.net:3000/texas (Tailscale). The Service Launchpad serves this project's `dist/` folder; see the launchpad README's "Texas Districts" section.
 
+**Public copy:** https://socki.org/projects/texas/ (see [socki.org](#sockiorg) below).
+
 ## What it does
 
 - **Chamber:** TX House (150), TX Senate (31) or U.S. House (32, 36 or 38 seats, depending on the decade).
@@ -63,6 +65,18 @@ To refresh the data:
 - **New legislators, resignations or specials:** run `node scripts/fetch-legislature.mjs --refresh && node scripts/fetch-congress.mjs --refresh && npm run data:validate && npm run build`.
 - **Rebuild a boundary file:** run `node scripts/fetch-boundaries.mjs --force PLANH2316`.
 
+## socki.org
+
+A second build is served publicly at https://socki.org/projects/texas/. socki.org runs on **big-rappi-4** (user `socki`): a Cloudflare Tunnel forwards to `~/project-summaries/dashboard_server.py` in public mode (port 8124), which serves anything under `projects/`. Its projects page (`projects.html`) links to it.
+
+```sh
+npm run deploy:socki   # build with base /projects/texas/ into dist-socki/, rsync it to the Pi, copy the results watcher
+```
+
+`npm run build` and `dist/` (the local launchpad copy) are unaffected. The base path comes from `BASE_PATH` / `OUT_DIR` in `vite.config.ts`. Redeploy after any rebuild you want to publish.
+
+Live 2026 results on socki.org come from the Pi itself. The user service `texas-results.service` on big-rappi-4 runs `node ~/texas-results/fetch-results.mjs --watch --out ~/project-summaries/projects/texas/data/members`, so the public page stays live when this Mac is off. Deploys never overwrite that file. Check it with `ssh socki@big-rappi-4 systemctl --user status texas-results`.
+
 ## Election night (live 2026 results)
 
 The 2026 year has a **2026 results** toggle: *Pending* (boundaries only) or *Live (AP)*. Live mode shades each seat by the unofficial leader: solid when AP has called the race (or it's uncontested), a lighter hatched color while it's only leading, and gray before any votes are in. TX Senate seats not on the 2026 ballot show their current holder. The seat totals read "won + leading", and the hover tooltip, the district panel and the table show candidates, votes, vote share and the % of the expected vote counted. The URL remembers the toggle (`results=live`).
@@ -77,9 +91,9 @@ npm run results         # one-off update
 Each run writes `data/members/results-2026.json` into `public/` and, if it exists, `dist/`, so the open page picks it up without a rebuild. With Live on, the page re-reads the file every minute (or when you click Refresh). It warns when the file is missing or hasn't been updated for 3 minutes, which usually means the watcher stopped. A bad download never replaces the last good file. These results are unofficial until the canvass.
 
 **After the 2026 results are certified** (new members are seated in January 2027):
-1. In `config/plans.json`, move `2026` out of `pendingElectionYears` and set `currentElectionYear` to `2026`. Stop the results watcher; the live toggle only appears for pending years.
+1. In `config/plans.json`, move `2026` out of `pendingElectionYears` and set `currentElectionYear` to `2026`. Stop the results watcher here and on the Pi (`ssh socki@big-rappi-4 systemctl --user disable --now texas-results`); the live toggle only appears for pending years.
 2. Add `2028` to `electionYears` and to each chamber's `years`.
-3. Refresh and rebuild as above.
+3. Refresh and rebuild as above, then `npm run deploy:socki`.
 4. Once TLC posts the 2026 general-election data (usually a few months later), run `npm run data:history && npm run data:validate`. The 2026 results then switch from the live AP numbers to the official canvass.
 
 `validate-data.mjs` checks each plan's district numbers, that every seat has a member, and party totals against known results. For past results, it also checks that every seat that was up has a race and that each winner's party matches the roster. It lists name differences to review; the expected ones are party switches (Allan Ritter, 2010), winners who resigned before being sworn in (Lois Kolkhorst 2014, Carol Alvarado 2018) and spelling variants.

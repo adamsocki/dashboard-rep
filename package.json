@@ -15,7 +15,8 @@
     "data:history": "node scripts/fetch-history.mjs",
     "data:validate": "node scripts/validate-data.mjs",
     "results": "node scripts/fetch-results.mjs",
-    "results:watch": "node scripts/fetch-results.mjs --watch"
+    "results:watch": "node scripts/fetch-results.mjs --watch",
+    "deploy:socki": "bash scripts/deploy-socki.sh"
   },
   "dependencies": {
     "d3-geo": "^3.1.2",

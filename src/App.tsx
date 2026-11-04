@@ -167,7 +167,7 @@ export default function App() {
             </span>
           </h1>
         </div>
-        <a className="home-link" href="/">← Launchpad</a>
+        <a className="home-link" href={import.meta.env.VITE_HOME_URL ?? '/'}>← {import.meta.env.VITE_HOME_LABEL ?? 'Launchpad'}</a>
       </header>
 
       <Controls

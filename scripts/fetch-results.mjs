@@ -6,6 +6,7 @@
 //   node scripts/fetch-results.mjs                 # once
 //   node scripts/fetch-results.mjs --watch         # every 60 s until stopped
 //   node scripts/fetch-results.mjs --watch --interval 120
+//   node scripts/fetch-results.mjs --watch --out /some/dir   # write only there (repeatable)
 import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,8 +14,10 @@ import { FEED_URL, normalizeResults, summarize } from './lib/results.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const FILE = 'results-2026.json';
-const TARGETS = [join(ROOT, 'public', 'data', 'members'), join(ROOT, 'dist', 'data', 'members')];
 const args = process.argv.slice(2);
+const outDirs = args.flatMap((a, n) => (a === '--out' && args[n + 1] ? [resolve(args[n + 1])] : []));
+// --out replaces the defaults (public/ always, dist/ when built); every --out dir is created.
+const TARGETS = outDirs.length ? outDirs : [join(ROOT, 'public', 'data', 'members'), join(ROOT, 'dist', 'data', 'members')];
 const watch = args.includes('--watch');
 const i = args.indexOf('--interval');
 const interval = Math.max(60, i >= 0 ? Number(args[i + 1]) || 60 : 60);
@@ -25,8 +28,9 @@ const stamp = () => new Date().toLocaleTimeString('en-US', { hour: '2-digit', mi
 
 function writeAll(results) {
   const body = JSON.stringify(results);
-  mkdirSync(TARGETS[0], { recursive: true });
-  return TARGETS.filter((d, n) => n === 0 || existsSync(d)).map((d) => writeAtomic(d, body));
+  const dirs = outDirs.length ? TARGETS : TARGETS.filter((d, n) => n === 0 || existsSync(d));
+  for (const d of dirs) mkdirSync(d, { recursive: true });
+  return dirs.map((d) => writeAtomic(d, body));
 }
 
 function writeAtomic(dir, body) {
