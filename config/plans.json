@@ -1,0 +1,58 @@
+{
+  "electionYears": [2002, 2004, 2006, 2008, 2010, 2012, 2014, 2016, 2018, 2020, 2022, 2024, 2026],
+  "currentElectionYear": 2024,
+  "pendingElectionYears": [2026],
+  "chambers": {
+    "house": {
+      "label": "Texas House",
+      "short": "TX House",
+      "seats": 150,
+      "years": {
+        "2002": "PLANH100", "2004": "PLANH100", "2006": "PLANH100", "2008": "PLANH100", "2010": "PLANH100",
+        "2012": "PLANH309",
+        "2014": "PLANH358", "2016": "PLANH358", "2018": "PLANH358",
+        "2020": "PLANH414",
+        "2022": "PLANH2316", "2024": "PLANH2316", "2026": "PLANH2316"
+      }
+    },
+    "senate": {
+      "label": "Texas Senate",
+      "short": "TX Senate",
+      "seats": 31,
+      "years": {
+        "2002": "PLANS100", "2004": "PLANS100", "2006": "PLANS100", "2008": "PLANS100", "2010": "PLANS100",
+        "2012": "PLANS172", "2014": "PLANS172", "2016": "PLANS172", "2018": "PLANS172", "2020": "PLANS172",
+        "2022": "PLANS2168", "2024": "PLANS2168", "2026": "PLANS2168"
+      }
+    },
+    "congress": {
+      "label": "U.S. House (Texas delegation)",
+      "short": "U.S. House",
+      "seats": null,
+      "years": {
+        "2002": "CD108", "2004": "CD109",
+        "2006": "PLANC100", "2008": "PLANC100", "2010": "PLANC100",
+        "2012": "PLANC235", "2014": "PLANC235", "2016": "PLANC235", "2018": "PLANC235", "2020": "PLANC235",
+        "2022": "PLANC2193", "2024": "PLANC2193",
+        "2026": "PLANC2333"
+      }
+    }
+  },
+  "plans": {
+    "PLANH100":  { "districts": 150, "source": { "type": "tlc", "package": "planh100" },  "description": "Texas House districts drawn by the Legislative Redistricting Board (2001)" },
+    "PLANH309":  { "districts": 150, "source": { "type": "tlc", "package": "planh309" },  "description": "Interim court-drawn Texas House plan used for the 2012 election" },
+    "PLANH358":  { "districts": 150, "source": { "type": "tlc", "package": "planh358" },  "description": "Texas House plan adopted by the 83rd Legislature (2013)" },
+    "PLANH414":  { "districts": 150, "source": { "type": "tlc", "package": "planh414" },  "description": "PLANH358 with court-ordered changes for the 2020 election" },
+    "PLANH2316": { "districts": 150, "source": { "type": "tlc", "package": "planh2316" }, "description": "Texas House plan enacted by the 87th Legislature, 3rd C.S. (2021)" },
+    "PLANS100":  { "districts": 31,  "source": { "type": "tlc", "package": "plans100" },  "description": "Texas Senate districts drawn by the Legislative Redistricting Board (2001)" },
+    "PLANS172":  { "districts": 31,  "source": { "type": "tlc", "package": "plans172" },  "description": "Texas Senate plan used 2012-2020 (adopted by the 83rd Legislature, 2013)" },
+    "PLANS2168": { "districts": 31,  "source": { "type": "tlc", "package": "plans2168" }, "description": "Texas Senate plan enacted by the 87th Legislature, 3rd C.S. (2021)" },
+    "CD108":     { "districts": 32,  "source": { "type": "url", "url": "https://www2.census.gov/geo/tiger/TIGER2010/CD/108/tl_2010_48_cd108.zip", "field": "CD108FP" }, "description": "Court-drawn congressional plan used for the 2002 election (108th Congress; U.S. Census TIGER)" },
+    "CD109":     { "districts": 32,  "source": { "type": "url", "url": "https://www2.census.gov/geo/tiger/PREVGENZ/cd/cd109shp/cd99_109_shp.zip", "field": "CD", "filter": "STATE == '48'", "assumeCrs": "wgs84" }, "description": "2003 mid-decade congressional plan used for the 2004 election (109th Congress; U.S. Census)" },
+    "PLANC100":  { "districts": 32,  "source": { "type": "tlc", "package": "planc100" },  "description": "Congressional plan used 2006-2010 (2003 plan as modified after LULAC v. Perry)" },
+    "PLANC235":  { "districts": 36,  "source": { "type": "tlc", "package": "planc235" },  "description": "Congressional plan used 2012-2020 (adopted by the 83rd Legislature, 2013)" },
+    "PLANC2193": { "districts": 38,  "source": { "type": "tlc", "package": "planc2193" }, "description": "Congressional plan enacted by the 87th Legislature, 3rd C.S. (2021)" },
+    "PLANC2333": { "districts": 38,  "source": { "type": "tlc", "package": "planc2333" }, "description": "Mid-decade congressional plan enacted by the 89th Legislature, 2nd C.S. (2025)" }
+  },
+  "counties": { "url": "https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_county_500k.zip", "filter": "STATEFP == '48'" }
+}

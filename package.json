@@ -1,0 +1,45 @@
+{
+  "name": "tx-districts-dashboard",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5174",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "data": "node scripts/fetch-boundaries.mjs && node scripts/fetch-basemap.mjs && node scripts/fetch-legislature.mjs && node scripts/fetch-congress.mjs && node scripts/fetch-history.mjs && node scripts/validate-data.mjs",
+    "data:boundaries": "node scripts/fetch-boundaries.mjs",
+    "data:basemap": "node scripts/fetch-basemap.mjs",
+    "data:legislature": "node scripts/fetch-legislature.mjs",
+    "data:congress": "node scripts/fetch-congress.mjs",
+    "data:history": "node scripts/fetch-history.mjs",
+    "data:validate": "node scripts/validate-data.mjs",
+    "results": "node scripts/fetch-results.mjs",
+    "results:watch": "node scripts/fetch-results.mjs --watch"
+  },
+  "dependencies": {
+    "d3-geo": "^3.1.2",
+    "d3-selection": "^3.0.1",
+    "d3-transition": "^3.0.2",
+    "d3-zoom": "^3.0.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "topojson-client": "^3.1.0"
+  },
+  "devDependencies": {
+    "@types/d3-geo": "^3.1.1",
+    "@types/d3-selection": "^3.0.12",
+    "@types/d3-transition": "^3.0.9",
+    "@types/d3-zoom": "^3.0.9",
+    "@types/geojson": "^7946.0.16",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@types/topojson-client": "^3.1.5",
+    "@vitejs/plugin-react": "^6.2.1",
+    "cheerio": "^1.2.0",
+    "mapshaper": "^0.7.101",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.5",
+    "vitest": "^5.1.0"
+  }
+}
