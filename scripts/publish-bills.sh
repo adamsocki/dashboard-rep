@@ -36,8 +36,8 @@ cp -a "$SITE" "$BACKUP/"
 echo "backup: $BACKUP/texas"
 
 step "Dry run (nothing copied yet)"
-# -r not -a: file times always differ after a rebuild, so only real content changes are listed.
-rsync -rcni --delete --exclude="$RESULTS" dist-socki/ "$SITE/" | tee /tmp/publish-bills-dryrun.txt
+# -c compares content. Lines starting with '.f' are time-only differences (rebuild touches every file), so hide them.
+rsync -rcni --delete --exclude="$RESULTS" dist-socki/ "$SITE/" | grep -v '^\.f' | tee /tmp/publish-bills-dryrun.txt || true
 # Removing old hashed files in assets/ is normal. Removing anything else is not.
 if grep '^\*deleting' /tmp/publish-bills-dryrun.txt | grep -v ' assets/' > /tmp/publish-bills-bad.txt; then
   echo "Unexpected deletions:"; cat /tmp/publish-bills-bad.txt
