@@ -215,12 +215,14 @@ export default function BillsApp() {
 
   return (
     <div className="app bills-app">
-      <header className="masthead">
-        <div>
-          <p className="eyebrow">Texas · Legislature {data?.session ?? ''}</p>
-          <h1>Bills</h1>
-        </div>
-        <a className="home-link" href={base}>← Districts &amp; representation</a>
+      <nav className="topbar" aria-label="Page identity">
+        <span><a href={base}><b className="mark">/</b> SOCKI.ORG</a> <span className="muted">/ Texas bills</span></span>
+        <a className="home-link" href={base}>Districts &amp; representation →</a>
+      </nav>
+      <header className="page-head">
+        <p className="eyebrow">Texas Legislature · Session {data?.session ?? ''}</p>
+        <h1>Texas bills<span className="dot">.</span></h1>
+        {data && <p className="muted lede">{data.count.toLocaleString()} bills · updated {data.generated_at.slice(0, 10)} · source Texas Legislative Council</p>}
       </header>
 
       {error && <p role="alert">{error}</p>}
@@ -304,7 +306,7 @@ export default function BillsApp() {
           </div>
 
           <p className="muted" role="status">
-            {rows.length.toLocaleString()} of {scope.length.toLocaleString()} bills · updated {data.generated_at.slice(0, 10)}
+            {rows.length.toLocaleString()} of {scope.length.toLocaleString()} bills
             {(state.q || state.type || state.keyword || state.subject) && <> · <button className="tag" onClick={() => set({ q: '', type: '', keyword: '', subject: '' })}>Clear filters</button></>}
           </p>
 
