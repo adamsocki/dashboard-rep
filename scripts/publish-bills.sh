@@ -16,7 +16,9 @@ step() { echo; echo "== $*"; }
 die() { echo "STOP: $*" >&2; exit 1; }
 
 step "Check repo"
-[ "$(git rev-parse --abbrev-ref HEAD)" = "$BRANCH" ] || die "repo is not on branch $BRANCH"
+# The Pi checkout may use any local branch name. What matters is that it holds exactly the pushed $BRANCH commit.
+git fetch -q origin "$BRANCH"
+[ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$BRANCH")" ] || die "repo is not at origin/$BRANCH (run git merge --ff-only origin/$BRANCH)"
 [ -z "$(git status --porcelain)" ] || die "repo has uncommitted changes"
 [ -f public/data/bills-90R.json ] || die "public/data/bills-90R.json is missing"
 git log -1 --format='commit %h  %s'
