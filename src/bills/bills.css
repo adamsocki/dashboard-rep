@@ -21,3 +21,22 @@
 .more { margin: 12px 0; padding: 8px 14px; font: inherit; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text-primary); cursor: pointer; }
 .source { font-size: 12px; margin-top: 16px; }
 .bills-app a { color: var(--accent); }
+
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 12px; border-bottom: 1px solid var(--border); }
+.tabs a { padding: 8px 14px; text-decoration: none; color: var(--text-secondary); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs a[aria-current='page'] { color: var(--text-primary); border-bottom-color: var(--accent); font-weight: 600; }
+.rank { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 4px; }
+.rank button { all: unset; box-sizing: border-box; display: grid; grid-template-columns: minmax(120px, 1fr) minmax(60px, 2fr) 3ch; gap: 10px; align-items: center; width: 100%; padding: 6px 10px; border-radius: 8px; cursor: pointer; }
+.rank button:hover, .rank button[aria-pressed='true'] { background: var(--surface-2); }
+.rank button:focus-visible { outline: 2px solid var(--accent); }
+.rank b { text-align: right; font-variant-numeric: tabular-nums; }
+.bar { display: block; height: 8px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--accent); }
+.day-bills { margin: 10px 0 18px; }
+.group-title { font-size: 16px; margin: 18px 0 8px; }
+.reader h2 { margin: 6px 0; }
+.reader-caption { font-size: 17px; margin: 4px 0 8px; }
+.reader-nav { display: flex; justify-content: space-between; gap: 8px; }
+.reader-nav .tag:disabled { opacity: 0.4; cursor: default; }
+.reader .bill-detail { border-top: 0; font-size: 15px; }
+@media (max-width: 560px) { .rank button { grid-template-columns: 1fr 3ch; } .rank .bar { display: none; } }

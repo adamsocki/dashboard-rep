@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authoredBy, facets, filterBills, parseHash, subjectLabel, toHash, type Bill } from './filter';
+import { authoredBy, byDay, facets, shortlisted, filterBills, parseHash, subjectLabel, toHash, type Bill } from './filter';
 
 function bill(over: Partial<Bill>): Bill {
   return {
@@ -44,9 +44,33 @@ describe('facets and helpers', () => {
   it('lists bills where the person is an author', () => expect(ids(authoredBy(bills, 'A3595'))).toEqual(['HB 1', 'HJR 3']));
   it('strips the code from a subject label', () => expect(subjectLabel('Roads (T1)')).toBe('Roads'));
   it('round-trips the hash and ignores unknown values', () => {
-    const s = { q: 'rail', type: 'SB', keyword: '', subject: '', legislator: 'A1000', bill: 'SB 5' };
+    const s = { q: 'rail', type: 'SB', keyword: '', subject: '', legislator: 'A1000', bill: 'SB 5', view: 'reader' as const, day: '2026-11-10' };
     expect(parseHash(toHash(s))).toEqual(s);
     expect(parseHash('#legislator=not-an-id&type=XX').legislator).toBe('');
     expect(toHash(parseHash(''))).toBe('');
+  });
+});
+
+describe('views', () => {
+  it('parses and writes the view and day', () => {
+    expect(parseHash('#view=topics').view).toBe('topics');
+    expect(parseHash('#view=evil').view).toBe('bills');
+    expect(parseHash('#day=2026-11-10').day).toBe('2026-11-10');
+    expect(parseHash('#day=x').day).toBe('');
+    expect(toHash({ ...parseHash(''), view: 'docket' })).toBe('#view=docket');
+    expect(toHash(parseHash(''))).toBe('');
+  });
+  it('orders the shortlist by priority, then saved order; skips unknown bills', () => {
+    const picks = [
+      { bill_id: 'HJR 3', priority: '', order: 0 },
+      { bill_id: 'SB 5', priority: 'high', order: 5 },
+      { bill_id: 'HB 1', priority: 'high', order: 1 },
+      { bill_id: 'HB 999', priority: 'high', order: 0 },
+    ];
+    expect(shortlisted(bills, picks).map((x) => x.bill.bill_id)).toEqual(['HB 1', 'SB 5', 'HJR 3']);
+  });
+  it('groups bills by filed day, newest first, undated last', () => {
+    const dated = [bill({ filed_date: '2026-11-10' }), bill({ filed_date: '2026-11-12' }), bill({ filed_date: '' }), bill({ filed_date: '2026-11-12' })];
+    expect(byDay(dated)).toEqual([{ name: '2026-11-12', count: 2 }, { name: '2026-11-10', count: 1 }, { name: '', count: 1 }]);
   });
 });

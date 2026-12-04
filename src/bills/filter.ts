@@ -40,12 +40,19 @@ export interface Legislator {
   lrl_url: string | null;
 }
 
+export interface Pick {
+  bill_id: string;
+  priority: string;
+  order: number | null;
+}
+
 export interface Snapshot {
   generated_at: string;
   session: string;
   count: number;
   source: string;
   legislators: Legislator[];
+  picks?: Pick[];
   bills: Bill[];
 }
 
@@ -56,9 +63,14 @@ export interface Filters {
   subject: string;
 }
 
+export const VIEWS = ['bills', 'topics', 'docket', 'shortlist', 'reader'] as const;
+export type View = (typeof VIEWS)[number];
+
 export interface BillsState extends Filters {
   legislator: string;
   bill: string;
+  view: View;
+  day: string;
 }
 
 export interface Facet {
@@ -116,12 +128,34 @@ export function parseHash(hash: string): BillsState {
     subject: (p.get('subject') ?? '').slice(0, 200),
     legislator: /^A\d{4}$/.test(legislator) ? legislator : '',
     bill: /^[A-Z]{2,4} \d{1,5}$/.test(bill) ? bill : '',
+    view: (VIEWS as readonly string[]).includes(p.get('view') ?? '') ? (p.get('view') as View) : 'bills',
+    day: /^\d{4}-\d{2}-\d{2}$/.test(p.get('day') ?? '') ? (p.get('day') as string) : '',
   };
 }
 
 export function toHash(s: BillsState): string {
   const p = new URLSearchParams();
-  for (const key of ['q', 'type', 'keyword', 'subject', 'legislator', 'bill'] as const) if (s[key]) p.set(key, s[key]);
+  for (const key of ['q', 'type', 'keyword', 'subject', 'legislator', 'bill', 'day'] as const) if (s[key]) p.set(key, s[key]);
+  if (s.view !== 'bills') p.set('view', s.view);
   const text = p.toString();
   return text ? '#' + text : '';
+}
+
+const PRIORITY = ['high', 'medium', 'low', ''];
+
+/** Shortlisted bills: priority first (high, medium, low, none), then the saved order, then bill id. */
+export function shortlisted(bills: Bill[], picks: Pick[]): { bill: Bill; priority: string }[] {
+  const byId = new Map(bills.map((b) => [b.bill_id, b]));
+  return picks
+    .filter((p) => byId.has(p.bill_id))
+    .map((p) => ({ bill: byId.get(p.bill_id)!, priority: PRIORITY.includes(p.priority) ? p.priority : '', order: p.order ?? 1e9 }))
+    .sort((a, b) => PRIORITY.indexOf(a.priority) - PRIORITY.indexOf(b.priority) || a.order - b.order || a.bill.bill_id.localeCompare(b.bill.bill_id))
+    .map(({ bill, priority }) => ({ bill, priority }));
+}
+
+/** Bills grouped by filing day, newest day first. Bills with no date go last under ''. */
+export function byDay(bills: Bill[]): Facet[] {
+  const counts = new Map<string, number>();
+  for (const b of bills) counts.set(b.filed_date, (counts.get(b.filed_date) ?? 0) + 1);
+  return [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => (a.name === '' ? 1 : b.name === '' ? -1 : b.name.localeCompare(a.name)));
 }

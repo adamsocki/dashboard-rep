@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { authoredBy, facets, filterBills, parseHash, subjectLabel, toHash, type Bill, type BillsState, type Legislator, type Snapshot } from './filter';
+import { authoredBy, byDay, facets, filterBills, parseHash, shortlisted, subjectLabel, toHash, VIEWS, type Bill, type BillsState, type Legislator, type Snapshot } from './filter';
 
 const base = import.meta.env.BASE_URL;
 const PAGE = 100;
+const VIEW_LABEL = { bills: 'Bills', topics: 'Topics', docket: 'Docket', shortlist: 'Shortlist', reader: 'Reader' } as const;
+const PRIORITY_LABEL: Record<string, string> = { high: 'High priority', medium: 'Medium priority', low: 'Low priority', '': 'No priority set' };
+const dayLabel = (d: string) => (d ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : 'No date');
 const CHAMBER = { H: 'House', S: 'Senate' } as const;
 const CHAMBER_SLUG = { H: 'house', S: 'senate' } as const;
 const PARTY = { D: 'Democratic', R: 'Republican', I: 'Independent' } as Record<string, string>;
@@ -46,22 +49,24 @@ function Authors({ bill, byId, onOpen }: { bill: Bill; byId: Map<string, Legisla
   );
 }
 
-function BillRow({ bill, byId, open, onOpen, onToggle, onPick }: {
-  bill: Bill; byId: Map<string, Legislator>; open: boolean; onOpen: (id: string) => void; onToggle: (id: string) => void; onPick: (key: 'keyword' | 'subject', value: string) => void;
+function BillRow({ bill, byId, open, onOpen, onToggle, onPick, bare }: {
+  bare?: boolean; bill: Bill; byId: Map<string, Legislator>; open: boolean; onOpen: (id: string) => void; onToggle: (id: string) => void; onPick: (key: 'keyword' | 'subject', value: string) => void;
 }) {
   const list = (label: string, names: string[]) => (names.length ? <p><b>{label}</b> {names.join(', ')}</p> : null);
   return (
     <li className="bill" id={bill.bill_id.replace(' ', '-')}>
-      <button className="bill-head" aria-expanded={open} onClick={() => onToggle(bill.bill_id)}>
-        <b>{bill.bill_id}</b> <span>{bill.caption}</span>
-      </button>
-      <p className="bill-meta">
+      {!bare && (
+        <button className="bill-head" aria-expanded={open} onClick={() => onToggle(bill.bill_id)}>
+          <b>{bill.bill_id}</b> <span>{bill.caption}</span>
+        </button>
+      )}
+      {!bare && <p className="bill-meta">
         <Authors bill={bill} byId={byId} onOpen={onOpen} />
         {bill.filed_date && <span> · Filed {bill.filed_date}</span>}
         {bill.keywords.map((k) => (
           <button key={k} className="tag" onClick={() => onPick('keyword', k)}>{k}</button>
         ))}
-      </p>
+      </p>}
       {open && (
         <div className="bill-detail">
           {list('Coauthors', bill.coauthors)}
@@ -75,6 +80,7 @@ function BillRow({ bill, byId, open, onOpen, onToggle, onPick }: {
             </p>
           )}
           <p>
+            {!bare && <><a href={`#view=reader&bill=${encodeURIComponent(bill.bill_id)}`}>Open in Reader</a> · </>}
             <a href={bill.tlo_url} target="_blank" rel="noreferrer">Texas Legislature Online</a>
             {bill.text_html_url && <> · <a href={bill.text_html_url} target="_blank" rel="noreferrer">Text{bill.text_version && ` (${bill.text_version})`}</a></>}
             {bill.text_pdf_url && <> · <a href={bill.text_pdf_url} target="_blank" rel="noreferrer">PDF</a></>}
@@ -82,6 +88,57 @@ function BillRow({ bill, byId, open, onOpen, onToggle, onPick }: {
         </div>
       )}
     </li>
+  );
+}
+
+function Bar({ n, max }: { n: number; max: number }) {
+  return <span className="bar" aria-hidden="true"><i style={{ width: `${Math.max(2, (100 * n) / max)}%` }} /></span>;
+}
+
+function Topics({ bills, onPick }: { bills: Bill[]; onPick: (subject: string) => void }) {
+  const list = facets(bills).subjects;
+  const max = list[0]?.count ?? 1;
+  return (
+    <ul className="rank" aria-label="Subjects by bill count">
+      {list.map((s) => (
+        <li key={s.name}>
+          <button onClick={() => onPick(s.name)}><span>{subjectLabel(s.name)}</span><Bar n={s.count} max={max} /><b>{s.count}</b></button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Docket({ bills, day, onDay }: { bills: Bill[]; day: string; onDay: (d: string) => void }) {
+  const days = byDay(bills);
+  const max = Math.max(1, ...days.map((d) => d.count));
+  return (
+    <ul className="rank" aria-label="Bills filed by day">
+      {days.map((d) => (
+        <li key={d.name}>
+          <button aria-pressed={day === d.name && day !== ''} onClick={() => onDay(d.name)}><span>{dayLabel(d.name)}</span><Bar n={d.count} max={max} /><b>{d.count}</b></button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Reader({ bill, rows, byId, onOpen, onGo, onPick }: { bill: Bill | undefined; rows: Bill[]; byId: Map<string, Legislator>; onOpen: (id: string) => void; onGo: (id: string) => void; onPick: (key: 'keyword' | 'subject', value: string) => void }) {
+  if (!bill) return <p className="muted">Pick a bill from Bills, Topics, Docket or Shortlist and choose “Open in Reader”.</p>;
+  const i = rows.findIndex((b) => b.bill_id === bill.bill_id);
+  const prev = i > 0 ? rows[i - 1] : undefined;
+  const next = i >= 0 && i < rows.length - 1 ? rows[i + 1] : undefined;
+  return (
+    <article className="reader">
+      <nav className="reader-nav">
+        <button className="tag" disabled={!prev} onClick={() => prev && onGo(prev.bill_id)}>← {prev?.bill_id ?? 'Previous'}</button>
+        <button className="tag" disabled={!next} onClick={() => next && onGo(next.bill_id)}>{next?.bill_id ?? 'Next'} →</button>
+      </nav>
+      <h2>{bill.bill_id}</h2>
+      <p className="reader-caption">{bill.caption}</p>
+      <p className="bill-meta"><span>By</span> <Authors bill={bill} byId={byId} onOpen={onOpen} />{bill.filed_date && <span> · Filed {bill.filed_date}</span>}</p>
+      <BillRow bill={bill} byId={byId} open onOpen={onOpen} onToggle={() => {}} onPick={onPick} bare />
+    </article>
   );
 }
 
@@ -144,10 +201,16 @@ export default function BillsApp() {
   const f = useMemo(() => facets(scope), [scope]);
   useEffect(() => setShown(PAGE), [state]);
   useEffect(() => {
-    if (state.bill) setOpen(state.bill);
-  }, [state.bill]);
+    if (state.bill && state.view !== 'reader') setOpen(state.bill);
+  }, [state.bill, state.view]);
 
-  const set = (next: Partial<BillsState>, replace = false) => update({ ...next, bill: '' }, replace);
+  const set = (next: Partial<BillsState>, replace = false) => update({ bill: '', ...next }, replace);
+  const view = state.view;
+  const picks = useMemo(() => shortlisted(scope, data?.picks ?? []), [scope, data]);
+  const dayRows = useMemo(() => (state.day ? rows.filter((b) => b.filed_date === state.day) : []), [rows, state.day]);
+  const readerRows = rows;
+  const readerBill = useMemo(() => (state.bill ? data?.bills.find((b) => b.bill_id === state.bill) : rows[0]), [data, state.bill, rows]);
+  const row = (b: Bill) => <BillRow key={b.bill_id} bill={b} byId={byId} open={open === b.bill_id} onToggle={toggle} onOpen={(id) => set({ legislator: id })} onPick={(key, value) => set({ [key]: value, view: 'bills' })} />;
   const toggle = (id: string) => setOpen((cur) => (cur === id ? null : id));
 
   return (
@@ -168,6 +231,50 @@ export default function BillsApp() {
           {state.legislator && !person && <p role="alert">Legislator not found. <a href={base + 'bills/'}>All bills</a></p>}
           {person && <Profile person={person} session={data.session} count={scope.length} onClose={() => set({ legislator: '' })} />}
 
+          <nav className="tabs" aria-label="Views">
+            {VIEWS.map((v) => (
+              <a key={v} href={toHash({ ...state, view: v, bill: v === 'reader' ? state.bill : '' }) || '#'} aria-current={view === v ? 'page' : undefined}
+                onClick={(e) => { e.preventDefault(); set({ view: v, bill: v === 'reader' ? state.bill : '' }); }}>{VIEW_LABEL[v]}</a>
+            ))}
+          </nav>
+
+          {view === 'topics' && (
+            <>
+              <p className="muted">Official subject tags from the Texas Legislative Council. Choose one to list its bills.</p>
+              <Topics bills={scope} onPick={(subject) => set({ subject, view: 'bills' })} />
+            </>
+          )}
+
+          {view === 'docket' && (
+            <>
+              <p className="muted">Bills by the day they were filed. Choose a day to list them.</p>
+              <Docket bills={scope} day={state.day} onDay={(d) => set({ day: d === state.day ? '' : d })} />
+              {state.day && <ul className="bill-list day-bills">{dayRows.map(row)}</ul>}
+            </>
+          )}
+
+          {view === 'shortlist' && (
+            <>
+              <p className="muted">Bills Adam Socki has shortlisted, by priority. {picks.length} of {scope.length.toLocaleString()} bills.</p>
+              {picks.length === 0 && <p className="muted">Nothing shortlisted yet.</p>}
+              {['high', 'medium', 'low', ''].map((level) => {
+                const group = picks.filter((x) => x.priority === level);
+                return group.length ? (
+                  <section key={level || 'none'}>
+                    <h2 className="group-title">{PRIORITY_LABEL[level]} <span className="muted">({group.length})</span></h2>
+                    <ul className="bill-list">{group.map((x) => row(x.bill))}</ul>
+                  </section>
+                ) : null;
+              })}
+            </>
+          )}
+
+          {view === 'reader' && (
+            <Reader bill={readerBill} rows={readerRows} byId={byId} onOpen={(id) => set({ legislator: id })}
+              onGo={(id) => set({ bill: id, view: 'reader' })} onPick={(key, value) => set({ [key]: value, view: 'bills' })} />
+          )}
+
+          {view === 'bills' && (<>
           <div className="controls bills-controls">
             <label className="control grow">
               <span className="control-label">Search</span>
@@ -202,12 +309,10 @@ export default function BillsApp() {
           </p>
 
           <ul className="bill-list">
-            {rows.slice(0, shown).map((b) => (
-              <BillRow key={b.bill_id} bill={b} byId={byId} open={open === b.bill_id} onToggle={toggle}
-                onOpen={(id) => set({ legislator: id })} onPick={(key, value) => set({ [key]: value })} />
-            ))}
+            {rows.slice(0, shown).map(row)}
           </ul>
           {rows.length > shown && <button className="more" onClick={() => setShown(shown + PAGE)}>Show {Math.min(PAGE, rows.length - shown)} more</button>}
+          </>)}
           <p className="muted source">{data.source}</p>
         </>
       )}
