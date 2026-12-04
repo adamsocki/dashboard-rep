@@ -3,5 +3,3 @@ dist
 data-raw
 .DS_Store
 dist-socki
-# Public bills snapshot: copied in from tx-bills Make live before a build, never committed
-public/data/bills-90R.json
