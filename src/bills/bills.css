@@ -1,0 +1,23 @@
+.bills-app { max-width: 960px; margin: 0 auto; }
+.bills-controls { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); align-items: end; margin-bottom: 10px; }
+.bills-controls .grow { grid-column: 1 / -1; }
+.bills-controls input, .bills-controls select { font: inherit; padding: 8px 10px; min-height: 38px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-0); color: var(--text-primary); min-width: 0; width: 100%; }
+.bill-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.bill { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
+.bill-head { all: unset; display: block; cursor: pointer; width: 100%; line-height: 1.4; }
+.bill-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bill-head b { margin-right: 6px; }
+.bill-meta { margin: 6px 0 0; font-size: 13px; color: var(--text-secondary); display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.bill-detail { margin-top: 8px; border-top: 1px solid var(--border); padding-top: 8px; font-size: 13.5px; }
+.bill-detail p { margin: 6px 0; }
+.tag { border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); border-radius: 999px; padding: 2px 9px; font: inherit; font-size: 12px; cursor: pointer; }
+.tag:hover { color: var(--text-primary); }
+.profile { position: relative; background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; }
+.profile h2 { margin: 2px 0 6px; font-size: 22px; }
+.profile h3 { margin: 12px 0 4px; font-size: 14px; }
+.profile p { margin: 4px 0; }
+.profile .close { position: absolute; top: 12px; right: 12px; }
+.service { margin: 0; padding-left: 18px; font-size: 13.5px; }
+.more { margin: 12px 0; padding: 8px 14px; font: inherit; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text-primary); cursor: pointer; }
+.source { font-size: 12px; margin-top: 16px; }
+.bills-app a { color: var(--accent); }
