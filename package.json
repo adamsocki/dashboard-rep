@@ -13,6 +13,7 @@
     "data:legislature": "node scripts/fetch-legislature.mjs",
     "data:congress": "node scripts/fetch-congress.mjs",
     "data:history": "node scripts/fetch-history.mjs",
+    "data:committees": "node scripts/fetch-committees.mjs",
     "data:validate": "node scripts/validate-data.mjs",
     "results": "node scripts/fetch-results.mjs",
     "results:watch": "node scripts/fetch-results.mjs --watch",
