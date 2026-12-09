@@ -11,6 +11,7 @@ import DotChart from './DotChart';
 import { parseHash, toHash, type ChamberState } from './hash';
 import { block, hemicycle } from './layout';
 import { convenes, currentLegislature, electionYear, LEGISLATURES, ordinal } from './legislatures';
+import { rosterRows } from './roster';
 import { chartOrder, partyCounts, seatsFromRoster, seatsFromSnapshot, unplaced, type ChamberCode, type SeatMember } from './seats';
 
 const base = import.meta.env.BASE_URL;
@@ -29,6 +30,7 @@ export default function ChamberApp({ chamber }: { chamber: ChamberCode }) {
   const [cmtes, setCmtes] = useState<Record<number, CommitteeFile | null>>({});
   const [error, setError] = useState('');
   const [state, setState] = useState<ChamberState>(() => parseHash(location.hash));
+  const [query, setQuery] = useState('');
 
   const leg = LEGISLATURES.includes(state.leg) ? state.leg : currentLegislature(todayIso());
   const year = electionYear(leg);
@@ -90,6 +92,7 @@ export default function ChamberApp({ chamber }: { chamber: ChamberCode }) {
     return `${p.filter((x) => x === 'R').length} R · ${p.filter((x) => x === 'D').length} D`;
   };
   const missing = incoming && snap ? unplaced(snap.legislators, chamber) : [];
+  const rows = rosterRows(seats, places, committee !== null, query);
 
   return (
     <div className="app bills-app chamber-app">
@@ -129,6 +132,29 @@ export default function ChamberApp({ chamber }: { chamber: ChamberCode }) {
               </div>
             </div>
           )}
+          <section className="side-panel" aria-label="Members">
+            <h2>
+              {committee ? `${committee.name}: members` : `Members, ${ordinal(leg)} Legislature`}
+              <input className="roster-filter" type="search" placeholder="Name or district" aria-label="Filter members" value={query} onChange={(e) => setQuery(e.target.value)} />
+            </h2>
+            {rows.length === 0 && <p className="body muted">No member matches “{query}”.</p>}
+            <ol className="roster-list">
+              {rows.map((r) => (
+                <li key={r.district}>
+                  {r.key ? (
+                    <button aria-pressed={pickedSeat?.district === r.district} onClick={() => go({ member: r.key! })}>
+                      <i className={`swatch sw-${r.party}`} aria-hidden="true" />
+                      <span className="d">{r.district}</span>
+                      <span className="n">{r.name}{r.later.length > 0 && <small> → {r.later.join(' → ')}</small>}</span>
+                      {r.role && r.role !== 'member' && <small className="role">{roleLabel(r.role)}</small>}
+                    </button>
+                  ) : (
+                    <span className="empty"><i className="swatch sw-vacant" aria-hidden="true" /><span className="d">{r.district}</span><span className="n muted">{r.name}</span></span>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </section>
           {missing.length > 0 && <p className="muted small">No district listed yet, not on the chart: {missing.map((l) => l.name).join(', ')}</p>}
         </section>
 

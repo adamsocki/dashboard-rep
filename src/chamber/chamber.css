@@ -35,5 +35,23 @@ body.chamber-page { --dem: #3987e5; --rep: #e66767; --ind: #199e70; --vacant: #4
 .cmte-list .sub button { padding-left: 24px; color: var(--text-secondary); }
 .cmte-list small { color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .small { font-size: 12.5px; }
+.roster-filter { font: inherit; font-size: 13px; font-weight: 400; padding: 4px 8px; min-width: 0; width: 180px; border: 1px solid var(--border);
+  border-radius: 6px; background: var(--surface-0); color: var(--text-primary); }
+.roster-list { list-style: none; margin: 0; padding: 6px; columns: 3 210px; column-gap: 8px; }
+.roster-list li { break-inside: avoid; }
+.roster-list button, .roster-list .empty { all: unset; box-sizing: border-box; display: flex; align-items: baseline; gap: 7px; width: 100%;
+  padding: 3px 8px; border-radius: 6px; font-size: 13px; line-height: 1.35; }
+.roster-list button { cursor: pointer; }
+.roster-list button:hover, .roster-list button[aria-pressed='true'] { background: var(--surface-2); }
+.roster-list button[aria-pressed='true'] .n { color: var(--accent); }
+.roster-list button:focus-visible { outline: 2px solid var(--accent); }
+.roster-list .d { width: 3ch; text-align: right; color: var(--text-muted); font-variant-numeric: tabular-nums; flex: none; }
+.roster-list .n { flex: 1; min-width: 0; }
+.roster-list .n small, .roster-list .role { color: var(--text-muted); font-size: 12px; }
+.swatch { flex: none; width: 9px; height: 9px; border-radius: 50%; align-self: center; }
+.sw-D { background: var(--dem); }
+.sw-R { background: var(--rep); }
+.sw-other { background: var(--ind); }
+.sw-vacant { border: 1.5px solid var(--vacant); box-sizing: border-box; }
 .leg-tabs { gap: 6px; }
 .leg-tabs a { padding: 0 11px; min-height: 30px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
