@@ -1,44 +1,38 @@
-// Parsers for Texas Legislature Online committee pages:
-// CommitteesMbrs.aspx?Chamber=H|S (list) and MembershipCmte.aspx?LegSess=89R&CmteCode=C470 (members).
+// Parsers for Texas Legislative Reference Library committee pages:
+// cmtes.cfm?from=session&session=88 (committees of one legislature) and
+// cmtesDisplay.cfm?cmteID=12163&session=88-0 (one committee's members).
+// Member links carry LRL member ids, the same ids as public/data/members/{house,senate}.json.
 import * as cheerio from 'cheerio';
 
 const clean = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+const CHAMBER = { House: 'H', Senate: 'S' };
 
-/** "2/13/2025" -> "2025-02-13"; null when it doesn't look like a date. */
-export function isoFromUs(text) {
-  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(clean(text));
-  return m ? `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}` : null;
-}
-
-/** Committee links on a chamber list page, in TLO order (subcommittees follow their parent). */
+/** House and Senate committees of one legislature (joint committees are skipped). */
 export function parseCommitteeList(html) {
   const $ = cheerio.load(html);
   const out = [];
-  $('a.CmteList').each((_, a) => {
-    const href = $(a).attr('href') ?? '';
-    const code = /CmteCode=(\w+)/.exec(href)?.[1];
-    const session = /LegSess=(\w+)/.exec(href)?.[1];
-    if (code && session) out.push({ code, name: clean($(a).text()), session });
+  $('#tableToSort tbody tr').each((_, tr) => {
+    const td = $(tr).find('td');
+    const chamber = CHAMBER[clean(td.eq(1).text())];
+    const a = td.eq(2).find('a').first();
+    const href = a.attr('href') ?? '';
+    const id = /cmteID=(\d+)/.exec(href)?.[1];
+    const session = /session=([\d-]+)/.exec(href)?.[1];
+    if (chamber && id && session) out.push({ id: Number(id), chamber, name: clean(a.text()), session });
   });
   return out;
 }
 
-/** Members of one committee: chair, vice chair, then members in TLO order. */
+/** Members in LRL order: "Name, Chair", "Name, Vice Chair", then plain names. */
 export function parseCommitteeMembers(html) {
   const $ = cheerio.load(html);
-  const cells = $('.grid-template-two-column_membershipcmte > div').toArray().slice(2); // skip "Position" / "Member" headers
   const members = [];
-  let role = 'member';
-  for (let i = 0; i + 1 < cells.length; i += 2) {
-    const label = clean($(cells[i]).text()).toLowerCase();
-    if (label) role = label === 'members' ? 'member' : label.replace(/\s+/g, '-');
-    const a = $(cells[i + 1]).find('a').first();
-    if (!a.length) continue;
-    members.push({
-      id: /LegCode=(\w+)/.exec(a.attr('href') ?? '')?.[1] ?? null,
-      name: clean(a.text()).replace(/^(Rep\.|Sen\.)\s*/, ''),
-      role,
-    });
-  }
-  return { appointed: isoFromUs($('.appointmentValue').text()), members };
+  $('ul.landing li').each((_, li) => {
+    const a = $(li).find('a[href*="memberID="]').first();
+    if (!a.length) return;
+    const lrlId = Number(/memberID=(\d+)/.exec(a.attr('href') ?? '')?.[1]) || null;
+    const after = clean($(li).text()).slice(clean(a.text()).length).replace(/^,\s*/, '').toLowerCase();
+    members.push({ lrlId, name: clean(a.text()), role: after ? after.replace(/[\s\-–—]+/g, '-') : 'member' });
+  });
+  return members;
 }

@@ -1,37 +1,32 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { isoFromUs, parseCommitteeList, parseCommitteeMembers } from './lib/committees.mjs';
+import { parseCommitteeList, parseCommitteeMembers } from './lib/committees.mjs';
 
 const fx = (f) => readFileSync(new URL(`./fixtures/${f}`, import.meta.url), 'utf8');
 
-describe('parseCommitteeList', () => {
-  it('reads every House committee with code, name and session', () => {
-    const list = parseCommitteeList(fx('tlo-committees-H.html'));
-    expect(list.length).toBe(54);
-    expect(list.find((c) => c.code === 'C470')).toEqual({ code: 'C470', name: 'Transportation', session: '89R' });
+describe('parseCommitteeList (LRL, 88th Legislature)', () => {
+  const list = parseCommitteeList(fx('lrl-committees-88.html'));
+  it('keeps House and Senate committees, drops joint ones', () => {
+    expect(list.length).toBe(68);
+    expect(list.filter((c) => c.chamber === 'H').length).toBe(49);
+    expect(list.filter((c) => c.chamber === 'S').length).toBe(19);
   });
-  it('reads the Senate list', () => {
-    const list = parseCommitteeList(fx('tlo-committees-S.html'));
-    expect(list.length).toBe(26);
-    expect(list[0]).toEqual({ code: 'C500', name: 'Administration', session: '89R' });
-  });
-});
-
-describe('parseCommitteeMembers (House Transportation, 89R)', () => {
-  const c = parseCommitteeMembers(fx('tlo-committee-C470.html'));
-  it('reads the appointment date', () => expect(c.appointed).toBe('2025-02-13'));
-  it('reads chair and vice chair with TLO ids', () => {
-    expect(c.members[0]).toEqual({ id: 'A2610', name: 'Tom Craddick', role: 'chair' });
-    expect(c.members[1]).toEqual({ id: 'A2535', name: 'Mary Ann Perez', role: 'vice-chair' });
-  });
-  it('reads the rest as members and squeezes double spaces', () => {
-    expect(c.members.length).toBe(13);
-    expect(c.members.slice(2).every((m) => m.role === 'member')).toBe(true);
-    expect(c.members.map((m) => m.name)).toContain('Erin Elizabeth Gámez');
+  it('reads id, chamber, name and session', () => {
+    expect(list[0]).toEqual({ id: 12163, chamber: 'H', name: 'Agriculture and Livestock', session: '88-0' });
   });
 });
 
-describe('isoFromUs', () => {
-  it('converts M/D/YYYY', () => expect(isoFromUs('2/13/2025')).toBe('2025-02-13'));
-  it('returns null for junk', () => expect(isoFromUs('')).toBeNull());
+describe('parseCommitteeMembers', () => {
+  it('reads chair, vice chair and members with LRL ids', () => {
+    const m = parseCommitteeMembers(fx('lrl-committee-12163.html'));
+    expect(m.length).toBe(9);
+    expect(m[0]).toEqual({ lrlId: 5808, name: 'Briscoe Cain', role: 'chair' });
+    expect(m[1]).toEqual({ lrlId: 5604, name: "Charles 'Doc' Anderson", role: 'vice-chair' });
+    expect(m.slice(2).every((x) => x.role === 'member')).toBe(true);
+  });
+  it('keeps two vice chairs (Senate Administration, 89th)', () => {
+    const m = parseCommitteeMembers(fx('lrl-committee-12225.html'));
+    expect(m.filter((x) => x.role === 'vice-chair').map((x) => x.name)).toEqual(['Brent Hagenbuch', 'Adam Hinojosa']);
+    expect(m.length).toBe(8);
+  });
 });
