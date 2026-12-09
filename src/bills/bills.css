@@ -71,3 +71,6 @@ body.bills-page { color-scheme: dark; --surface-0: #171b18; --surface-1: #1d221e
 .more { border-radius: 6px; }
 .more:hover { border-color: var(--accent); }
 @media (max-width: 560px) { .bills-app { padding: 0 14px 40px; } .page-head h1 { font-size: 30px; } .topbar .muted { display: none; } }
+.topbar .site-links a { color: var(--text-secondary); }
+.topbar .site-links a:hover { color: var(--text-primary); }
+.topbar .site-links a[aria-current='page'] { color: var(--accent); }

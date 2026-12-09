@@ -1,0 +1,37 @@
+/* House and Senate pages. Theme comes from bills.css (body.bills-page); dark party colors are pinned here
+   so a light-mode OS doesn't pull the light palette onto this dark page. */
+body.chamber-page { --dem: #3987e5; --rep: #e66767; --ind: #199e70; --vacant: #4a4a46; }
+.chamber-app { max-width: 1200px; }
+.chamber-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 860px) { .chamber-grid { grid-template-columns: 1fr; } }
+
+.dot-chart { display: block; width: 100%; height: auto; }
+.dot { cursor: pointer; stroke: var(--surface-0); stroke-width: 1px; vector-effect: non-scaling-stroke;
+  transition: transform 700ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 300ms; }
+.dot-D { fill: var(--dem); }
+.dot-R { fill: var(--rep); }
+.dot-other { fill: var(--ind); }
+.dot-vacant { fill: none; stroke: var(--vacant); stroke-width: 1.5px; cursor: default; }
+.dot.dim { opacity: 0.2; }
+.dot.lead { stroke: var(--accent); stroke-width: 2px; }
+.dot.picked { stroke: var(--text-primary); stroke-width: 2.5px; }
+.dot:focus { outline: none; }
+.dot:focus-visible { stroke: var(--accent); stroke-width: 3px; }
+.ghost { fill: none; stroke: var(--border); stroke-width: 1px; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
+@media (prefers-reduced-motion: reduce) { .dot { transition: none; } }
+
+.side-panel { border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1); margin: 12px 0; }
+.side-panel h2 { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0; padding: 10px 14px;
+  font-size: 15px; background: var(--surface-2); border-bottom: 1px solid var(--border); border-radius: 8px 8px 0 0; }
+.side-panel .body { padding: 10px 14px; font-size: 13.5px; }
+.side-panel .body p { margin: 4px 0; }
+.plain { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.cmte-list { list-style: none; margin: 0; padding: 4px; max-height: 60vh; overflow: auto; }
+.cmte-list button { all: unset; box-sizing: border-box; display: flex; justify-content: space-between; gap: 8px; width: 100%;
+  padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 13.5px; }
+.cmte-list button:hover, .cmte-list button[aria-pressed='true'] { background: var(--surface-2); }
+.cmte-list button[aria-pressed='true'] span { color: var(--accent); }
+.cmte-list button:focus-visible { outline: 2px solid var(--accent); }
+.cmte-list .sub button { padding-left: 24px; color: var(--text-secondary); }
+.cmte-list small { color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.small { font-size: 12.5px; }

@@ -14,8 +14,16 @@ export default defineConfig({
     // The launchpad CSP forbids inline scripts; keep everything in files.
     modulePreload: { polyfill: false },
     assetsInlineLimit: 0,
-    // Second page: /bills/ (public Texas bills list). It reads data/bills-90R.json, written by tx-bills Make live.
-    rollupOptions: { input: { main: resolve(__dirname, 'index.html'), bills: resolve(__dirname, 'bills/index.html') } },
+    // Extra pages: /bills/ (public bills list), /house/ and /senate/ (seat charts + committees).
+    // All read data/bills-90R.json, written by tx-bills Make live.
+    rollupOptions: {
+      input: {
+        main: resolve(__dirname, 'index.html'),
+        bills: resolve(__dirname, 'bills/index.html'),
+        house: resolve(__dirname, 'house/index.html'),
+        senate: resolve(__dirname, 'senate/index.html'),
+      },
+    },
   },
   test: { include: ['src/**/*.test.ts', 'scripts/**/*.test.mjs'] },
 });
