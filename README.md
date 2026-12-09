@@ -37,6 +37,7 @@ An interactive map of Texas House, Texas Senate and U.S. House (Texas delegation
 | Basemap: highways, city limits, city names | U.S. Census Bureau: TIGER 2024 primary and secondary roads, 2024 cartographic place boundaries, Vintage 2024 city population estimates |
 | Basemap: rivers, lakes, Mexico, nearby cities | [Natural Earth](https://www.naturalearthdata.com/) 10m (public domain) |
 | TX House and Senate members | Texas Legislative Reference Library, *Texas Legislators: Past & Present* (search pages plus each member's service-date page) |
+| TX House and Senate committees | Texas Legislature Online committee membership pages (`npm run data:committees`) |
 | U.S. House members | [unitedstates/congress-legislators](https://github.com/unitedstates/congress-legislators) (public domain) |
 | Past results, 2002–2018 | Texas Secretary of State, [historical election results](https://elections.sos.state.tx.us/index.htm) (Race Summary Reports, official canvass). 2006 includes the court-ordered Nov. 7 special elections for CD 15/21/23/25/28 |
 | Past results, 2020–2024 | Texas Legislative Council, [Capitol Data Portal](https://data.capitol.texas.gov/) election data (official canvass by VTD, summed by district). Candidate full names and incumbent flags come from the AP feed behind the Texas Tribune results pages; write-ins keep the surname TLC lists |

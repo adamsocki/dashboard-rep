@@ -34,6 +34,9 @@ npx vitest run
 BASE_PATH=/projects/texas/ OUT_DIR=dist-socki VITE_HOME_URL=/projects.html VITE_HOME_LABEL=Projects npm run build
 [ -f dist-socki/bills/index.html ] || die "build has no bills/index.html"
 [ -f dist-socki/data/bills-90R.json ] || die "build has no data/bills-90R.json"
+for f in house/index.html senate/index.html data/committees.json; do
+  [ -f "dist-socki/$f" ] || die "build has no $f"
+done
 
 step "Back up the live folder"
 BACKUP="$BACKUP_ROOT/$(date +%F_%H%M%S)-bills"
