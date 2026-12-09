@@ -1,24 +1,61 @@
 import type { Legislator } from '../bills/filter';
+import type { MemberFile } from '../lib/types';
 
 export type ChamberCode = 'H' | 'S';
 export const SEATS: Record<ChamberCode, number> = { H: 150, S: 31 };
 export type PartyKey = 'D' | 'R' | 'other' | 'vacant';
 
+export interface SeatMember {
+  /** URL key: TLO code for the incoming legislature (bills snapshot), LRL id for past ones */
+  key: string;
+  name: string;
+  party: string | null;
+  /** Legislative Reference Library id: what committee lists use */
+  lrlId: number | null;
+  /** Texas Legislature Online code: what the bills page uses */
+  tloId: string | null;
+  start: string | null;
+  end: string | null;
+}
+
 export interface Seat {
   district: number;
-  member: Legislator | null;
+  /** who the dot stands for: the first sworn member of the term */
+  member: SeatMember | null;
+  /** everyone who held the seat during the term, in order (mid-term replacements after `member`) */
+  all: SeatMember[];
   party: PartyKey;
 }
 
 const keyOf = (p: string | null): PartyKey => (p === 'D' || p === 'R' ? p : 'other');
+const lrlFromUrl = (url: string | null): number | null => Number(/memberID=(\d+)/.exec(url ?? '')?.[1]) || null;
 
-/** One seat per district, 1..N. A district nobody in the roster holds is 'vacant'. */
-export function buildSeats(legislators: Legislator[], chamber: ChamberCode): Seat[] {
-  const byDistrict = new Map<number, Legislator>();
-  for (const l of legislators) if (l.chamber === chamber && l.district) byDistrict.set(l.district, l);
+function seat(district: number, all: SeatMember[]): Seat {
+  const member = all[0] ?? null;
+  return { district, member, all, party: member ? keyOf(member.party) : 'vacant' };
+}
+
+/** Incoming legislature, from the bills snapshot roster (TLO codes). */
+export function seatsFromSnapshot(legislators: Legislator[], chamber: ChamberCode): Seat[] {
+  const byDistrict = new Map<number, SeatMember>();
+  for (const l of legislators) {
+    if (l.chamber !== chamber || !l.district) continue;
+    byDistrict.set(l.district, { key: l.id, name: l.name, party: l.party, lrlId: lrlFromUrl(l.lrl_url), tloId: l.id, start: null, end: null });
+  }
   return Array.from({ length: SEATS[chamber] }, (_, i) => {
-    const member = byDistrict.get(i + 1) ?? null;
-    return { district: i + 1, member, party: member ? keyOf(member.party) : 'vacant' };
+    const m = byDistrict.get(i + 1);
+    return seat(i + 1, m ? [m] : []);
+  });
+}
+
+/** A past legislature, from the map's LRL roster for its election year. */
+export function seatsFromRoster(file: MemberFile | null, electionYear: number, chamber: ChamberCode): Seat[] {
+  const districts = file?.years[String(electionYear)]?.districts ?? {};
+  return Array.from({ length: SEATS[chamber] }, (_, i) => {
+    const all = (districts[String(i + 1)] ?? [])
+      .filter((m) => !m.neverSworn)
+      .map((m) => ({ key: String(m.lrlId ?? m.name), name: m.name, party: m.party, lrlId: m.lrlId ?? null, tloId: null, start: m.start, end: m.end }));
+    return seat(i + 1, all);
   });
 }
 

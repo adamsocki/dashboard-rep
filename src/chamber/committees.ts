@@ -1,19 +1,23 @@
-export interface CommitteeMember { id: string | null; name: string; role: string }
-export interface Committee { code: string; chamber: 'H' | 'S'; name: string; appointed: string | null; url: string; members: CommitteeMember[] }
-export interface CommitteeFile { session: string; generated: string; source: string; sourceUrl: string; committees: Committee[] }
+export interface CommitteeMember { lrlId: number | null; name: string; role: string }
+export interface Committee { id: number; chamber: 'H' | 'S'; name: string; url: string; members: CommitteeMember[] }
+/** public/data/committees/<legislature>.json, written by scripts/fetch-committees.mjs */
+export interface CommitteeFile { legislature: number; generated: string; source: string; sourceUrl: string; committees: Committee[] }
 
-export const ROLE_LABEL: Record<string, string> = { chair: 'Chair', 'vice-chair': 'Vice chair', member: 'Member' };
-const rank = (role: string) => (role === 'chair' ? 0 : role === 'vice-chair' ? 1 : 2);
+/** "vice-chair" -> "Vice chair" */
+export const roleLabel = (role: string): string => {
+  const s = role.replace(/-/g, ' ');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+const rank = (role: string) => (/vice/.test(role) ? 1 : /chair/.test(role) ? 0 : 2);
 
-/** Chair, vice chair, then members in source order. */
+/** Chairs, vice chairs, then members in source order. */
 export const blockOrder = (c: Committee): CommitteeMember[] => [...c.members].sort((a, b) => rank(a.role) - rank(b.role));
 
-/** Every committee a member sits on, with their role. */
-export const committeesOf = (file: CommitteeFile | null, id: string) =>
+/** Every committee where any of `lrlIds` sits, with that member's role. */
+export const committeesOf = (file: CommitteeFile | null, lrlIds: number[]) =>
   (file?.committees ?? []).flatMap((committee) => {
-    const m = committee.members.find((x) => x.id === id);
+    const m = committee.members.find((x) => x.lrlId !== null && lrlIds.includes(x.lrlId));
     return m ? [{ committee, role: m.role }] : [];
   });
 
-/** "Subcommittee" rows from TLO ("S/C on ...", "Appropriations - S/C on ..."). */
-export const isSub = (c: Committee): boolean => /(^|\s)S\/C\b/.test(c.name);
+export const isSub = (c: Committee): boolean => /\bSubcommittee\b/i.test(c.name);

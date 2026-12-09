@@ -1,8 +1,13 @@
 const base = import.meta.env.BASE_URL;
 
-/** District map URL for a seat (2026 maps, live results), as the bills profile already used. */
-export const districtMapUrl = (slug: 'house' | 'senate', district: number): string =>
-  `${base}#chamber=${slug}&mode=historical&year=2026&district=${district}&results=live`;
+/**
+ * District map URL for a seat. 2026 (the default) opens the 2026 maps with live results, as the bills
+ * profile always did; an earlier election year opens that year's map.
+ */
+export const districtMapUrl = (slug: 'house' | 'senate', district: number, year = 2026): string =>
+  year === 2026
+    ? `${base}#chamber=${slug}&mode=historical&year=2026&district=${district}&results=live`
+    : `${base}#chamber=${slug}&mode=historical&year=${year}&district=${district}`;
 
 export const PAGES = [
   { id: 'map', label: 'District map', href: base },

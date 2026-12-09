@@ -7,7 +7,7 @@ body.chamber-page { --dem: #3987e5; --rep: #e66767; --ind: #199e70; --vacant: #4
 
 .dot-chart { display: block; width: 100%; height: auto; }
 .dot { cursor: pointer; stroke: var(--surface-0); stroke-width: 1px; vector-effect: non-scaling-stroke;
-  transition: transform 700ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 300ms; }
+  transition: transform 700ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 300ms, fill 400ms; }
 .dot-D { fill: var(--dem); }
 .dot-R { fill: var(--rep); }
 .dot-other { fill: var(--ind); }
@@ -35,3 +35,5 @@ body.chamber-page { --dem: #3987e5; --rep: #e66767; --ind: #199e70; --vacant: #4
 .cmte-list .sub button { padding-left: 24px; color: var(--text-secondary); }
 .cmte-list small { color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .small { font-size: 12.5px; }
+.leg-tabs { gap: 6px; }
+.leg-tabs a { padding: 0 11px; min-height: 30px; font-size: 12.5px; font-variant-numeric: tabular-nums; }

@@ -161,7 +161,7 @@ function Profile({ person, session, count, onClose }: { person: Legislator; sess
       <p>
         {district && <><a href={district}>District election history</a> · </>}
         <a href={tlo} target="_blank" rel="noreferrer">Texas Legislature Online</a>
-        {' · '}<a href={`${base}${slug}/#member=${person.id}`}>Seat and committees</a>
+        {' · '}<a href={`${base}${slug}/#leg=${legislature}&member=${person.id}`}>Seat and committees</a>
         {person.lrl_url && <> · <a href={person.lrl_url} target="_blank" rel="noreferrer">Legislative Reference Library</a></>}
       </p>
       {person.service.length > 0 && (

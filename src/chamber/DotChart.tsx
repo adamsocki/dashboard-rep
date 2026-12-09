@@ -10,8 +10,9 @@ export default function DotChart({ seats, places, dot, bottom, picked, onPick }:
   dot: number;
   /** lowest y the chart must show (largest committee block) */
   bottom: number;
-  picked: string;
-  onPick: (id: string) => void;
+  /** district of the selected member's seat, 0 for none */
+  picked: number;
+  onPick: (key: string) => void;
 }) {
   const moved = seats.filter((s) => places.get(s.district)!.order >= 0);
   return (
@@ -23,7 +24,8 @@ export default function DotChart({ seats, places, dot, bottom, picked, onPick }:
       {seats.map((s) => {
         const p = places.get(s.district)!;
         const m = s.member;
-        const cls = ['dot', `dot-${s.party}`, p.dim && 'dim', (p.role === 'chair' || p.role === 'vice-chair') && 'lead', m && m.id === picked && 'picked'].filter(Boolean).join(' ');
+        const lead = p.role.includes('chair');
+        const cls = ['dot', `dot-${s.party}`, p.dim && 'dim', lead && 'lead', s.district === picked && 'picked'].filter(Boolean).join(' ');
         const label = m ? `${m.name}, ${PARTY[m.party ?? ''] ?? 'party not listed'}, District ${s.district}` : `District ${s.district}: no member listed`;
         return (
           <circle
@@ -34,8 +36,8 @@ export default function DotChart({ seats, places, dot, bottom, picked, onPick }:
             tabIndex={m ? 0 : -1}
             role={m ? 'button' : undefined}
             aria-label={label}
-            onClick={() => m && onPick(m.id)}
-            onKeyDown={(e) => { if (m && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onPick(m.id); } }}
+            onClick={() => m && onPick(m.key)}
+            onKeyDown={(e) => { if (m && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onPick(m.key); } }}
           >
             <title>{label}</title>
           </circle>
