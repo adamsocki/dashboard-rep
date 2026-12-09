@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import SiteNav from './SiteNav';
+import { districtMapUrl } from './links';
 import { authoredBy, byDay, facets, filterBills, parseHash, shortlisted, subjectLabel, toHash, VIEWS, type Bill, type BillsState, type Legislator, type Snapshot } from './filter';
 
 const base = import.meta.env.BASE_URL;
@@ -145,9 +147,7 @@ function Reader({ bill, rows, byId, onOpen, onGo, onPick }: { bill: Bill | undef
 function Profile({ person, session, count, onClose }: { person: Legislator; session: string; count: number; onClose: () => void }) {
   const legislature = Number(session.slice(0, 2));
   const slug = CHAMBER_SLUG[person.chamber];
-  const district = person.district
-    ? `${base}#chamber=${slug}&mode=historical&year=2026&district=${person.district}&results=live`
-    : null;
+  const district = person.district ? districtMapUrl(slug, person.district) : null;
   const tlo = `https://capitol.texas.gov/Members/MemberInfo.aspx?Leg=${legislature}&Chamber=${person.chamber}&Code=${person.id}`;
   return (
     <section className="profile" aria-label="Legislator profile">
@@ -161,6 +161,7 @@ function Profile({ person, session, count, onClose }: { person: Legislator; sess
       <p>
         {district && <><a href={district}>District election history</a> · </>}
         <a href={tlo} target="_blank" rel="noreferrer">Texas Legislature Online</a>
+        {' · '}<a href={`${base}${slug}/#member=${person.id}`}>Seat and committees</a>
         {person.lrl_url && <> · <a href={person.lrl_url} target="_blank" rel="noreferrer">Legislative Reference Library</a></>}
       </p>
       {person.service.length > 0 && (
@@ -215,10 +216,7 @@ export default function BillsApp() {
 
   return (
     <div className="app bills-app">
-      <nav className="topbar" aria-label="Page identity">
-        <span><a href={base}><b className="mark">/</b> SOCKI.ORG</a> <span className="muted">/ Texas bills</span></span>
-        <a className="home-link" href={base}>Districts &amp; representation →</a>
-      </nav>
+      <SiteNav current="bills" title="Texas bills" />
       <header className="page-head">
         <p className="eyebrow">Texas Legislature · Session {data?.session ?? ''}</p>
         <h1>Texas bills<span className="dot">.</span></h1>

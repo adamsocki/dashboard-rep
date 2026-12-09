@@ -367,3 +367,6 @@ select { width: 100%; margin-top: 6px; padding: 7px 9px; border-radius: 8px; bor
 .flip-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 5px; }
 .flip-list li { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
 .flip-who { color: var(--text-secondary); }
+
+.site-links { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.site-links a[aria-current='page'] { color: var(--accent, inherit); }

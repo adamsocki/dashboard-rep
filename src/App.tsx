@@ -201,7 +201,12 @@ export default function App() {
             </span>
           </h1>
         </div>
-        <a className="home-link" href={import.meta.env.VITE_HOME_URL ?? '/'}>← {import.meta.env.VITE_HOME_LABEL ?? 'Launchpad'}</a>
+        <nav className="site-links" aria-label="Texas pages">
+          <a className="home-link" href={`${import.meta.env.BASE_URL}house/`}>House</a>
+          <a className="home-link" href={`${import.meta.env.BASE_URL}senate/`}>Senate</a>
+          <a className="home-link" href={`${import.meta.env.BASE_URL}bills/`}>Bills</a>
+          <a className="home-link" href={import.meta.env.VITE_HOME_URL ?? '/'}>← {import.meta.env.VITE_HOME_LABEL ?? 'Launchpad'}</a>
+        </nav>
       </header>
 
       <Controls
